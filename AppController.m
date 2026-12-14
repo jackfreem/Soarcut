@@ -385,18 +385,14 @@ static void pollPasteboardTimerFired(void *context)
     else
     {
         // We need to do a little trick to get the search box functional.  Figure out what is currently active.
-        NSString *currRunningApp = @"";
-        NSRunningApplication *currApp = nil;
-        for (currApp in [[NSWorkspace sharedWorkspace] runningApplications])
-            if ([currApp isActive])
-            {
-                currRunningApp = [currApp localizedName];
-                break;
-            }
+        // frontmostApplication is O(1), unlike scanning every running application.  It can be nil if nothing is frontmost.
+        NSRunningApplication *currApp = [[NSWorkspace sharedWorkspace] frontmostApplication];
 
-        if ( [currRunningApp rangeOfString:@"Soarcut"].location == NSNotFound )
+        // Compare by process rather than localized name so this holds for both Soarcut and Soarcut Dev, and so a nil currApp reads as "not us".
+        if ( nil == currApp || [currApp processIdentifier] != getpid() )
         {
             // We haven't activated Soarcut yet.
+            [currentRunningApplication release]; // Should already be nil, but never leak a previous value.
             currentRunningApplication = [currApp retain]; // Remember what app we came from.
             [menu cancelTracking]; // Prevent the menu from displaying, since activateIgnoringOtherApps would close it anyway.
             [NSApp activateIgnoringOtherApps: YES]; // Required to make the search field firstResponder any good.
@@ -1186,10 +1182,7 @@ static void pollPasteboardTimerFired(void *context)
         pbCount = [[NSNumber numberWithInteger:currentChangeCount] retain];
         NSString *type = [jcPasteboard availableTypeFromArray:[NSArray arrayWithObject:NSStringPboardType]];
         if ( type != nil ) {
-			NSRunningApplication *currRunningApp = nil;
-			for (NSRunningApplication *currApp in [[NSWorkspace sharedWorkspace] runningApplications])
-				if ([currApp isActive])
-					currRunningApp = currApp;
+			NSRunningApplication *currRunningApp = [[NSWorkspace sharedWorkspace] frontmostApplication];
 			bool largeCopyRisk = nil != currRunningApp && [[currRunningApp localizedName] rangeOfString:@"Remote Desktop Connection"].location != NSNotFound;
 
 			// Microsoft's Remote Desktop Connection has an issue with large copy actions, which appears to be in the time it takes to transer them over the network.  The copy starts being registered with OS X prior to completion of the transfer, and if the active application changes during the transfer the copy will be lost.  Indicate this time period by toggling the menu icon at the beginning of all RDC trasfers and back at the end.  Apple's Screen Sharing does not demonstrate this problem.
