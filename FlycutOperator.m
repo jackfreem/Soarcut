@@ -984,12 +984,19 @@
 		int rangeCap = [savedJCList count] < [store rememberNum] ? [savedJCList count] : [store rememberNum];
 		NSRange loadRange = NSMakeRange(0, rangeCap);
 		NSArray *toBeRestoredClips = [[[savedJCList subarrayWithRange:loadRange] reverseObjectEnumerator] allObjects];
-		for( NSDictionary *aSavedClipping in toBeRestoredClips)
-			[store addClipping:[aSavedClipping objectForKey:@"Contents"]
-							  ofType:[aSavedClipping objectForKey:@"Type"]
-				fromAppLocalizedName:[aSavedClipping objectForKey:@"AppLocalizedName"]
-					fromAppBundleURL:[aSavedClipping objectForKey:@"AppBundleURL"]
-						 atTimestamp:[[aSavedClipping objectForKey:@"Timestamp"] integerValue]];
+		// Group the whole load into one delegate update so the menu and bezel refresh once rather than once per clipping.
+		[store beginBatchUpdates];
+		@try {
+			for( NSDictionary *aSavedClipping in toBeRestoredClips)
+				[store addClipping:[aSavedClipping objectForKey:@"Contents"]
+								  ofType:[aSavedClipping objectForKey:@"Type"]
+					fromAppLocalizedName:[aSavedClipping objectForKey:@"AppLocalizedName"]
+						fromAppBundleURL:[aSavedClipping objectForKey:@"AppBundleURL"]
+							 atTimestamp:[[aSavedClipping objectForKey:@"Timestamp"] integerValue]];
+		}
+		@finally {
+			[store endBatchUpdates];
+		}
 		return YES;
 	} else DLog(@"Not array");
 	return NO;
