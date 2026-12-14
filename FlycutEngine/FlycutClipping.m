@@ -216,6 +216,11 @@
     return clipHasName;
 }
 
+- (NSUInteger)hash {
+    // Keep consistent with -isEqual:, which compares only the contents.
+    return [clipContents hash];
+}
+
 - (BOOL)isEqual:(id)other {
     if (other == self)
         return YES;
