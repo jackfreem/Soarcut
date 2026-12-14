@@ -175,6 +175,9 @@ static void pollPasteboardTimerFired(void *context)
 	menuQueue = dispatch_queue_create(@"com.Flycut.menuUpdateQueue", DISPATCH_QUEUE_SERIAL);
 	typingQueue = dispatch_queue_create("com.Flycut.keystrokeTypingQueue", DISPATCH_QUEUE_SERIAL);
 
+	appIconCache = [[NSCache alloc] init];
+	[appIconCache setCountLimit:64];
+
 	return [super init];
 }
 
@@ -1748,7 +1751,9 @@ static void pollPasteboardTimerFired(void *context)
 -(void) fillBezel
 {
     FlycutClipping* clipping = [flycutOperator clippingAtStackPosition];
-    [bezel setText:[NSString stringWithFormat:@"%@", [clipping contents]]];
+    // Pass the contents straight through.  BezelWindow -setText: trims to 2000 characters itself,
+    // so copying a possibly huge clipping into a formatted string first is pure overhead.
+    [bezel setText:[clipping contents] ?: @""];
     [bezel setCharString:[NSString stringWithFormat:@"%d of %d", [flycutOperator stackPosition] + 1, [flycutOperator jcListCount]]];
     NSString *localizedName = [clipping appLocalizedName];
     if ( nil == localizedName )
@@ -1757,8 +1762,18 @@ static void pollPasteboardTimerFired(void *context)
     if ( [clipping timestamp] > 0)
         dateString = [dateFormat stringFromDate:[NSDate dateWithTimeIntervalSince1970: [clipping timestamp]]];
     NSImage* icon = nil;
-    if (nil != [clipping appBundleURL])
-        icon = [[NSWorkspace sharedWorkspace] iconForFile:[clipping appBundleURL]];
+    NSString* appBundleURL = [clipping appBundleURL];
+    if (nil != appBundleURL)
+    {
+        // iconForFile: is slow, so remember icons already looked up.  Only successful lookups are cached.
+        icon = [[[appIconCache objectForKey:appBundleURL] retain] autorelease];
+        if (nil == icon)
+        {
+            icon = [[NSWorkspace sharedWorkspace] iconForFile:appBundleURL];
+            if (nil != icon)
+                [appIconCache setObject:icon forKey:appBundleURL];
+        }
+    }
     [bezel setSource:localizedName];
     [bezel setDate:dateString];
     [bezel setSourceIcon:icon];
@@ -1887,6 +1902,7 @@ static void pollPasteboardTimerFired(void *context)
 	[bezel release];
 	[srTransformer release];
 	[popPasteRecorder release];
+	[appIconCache release];
 	[super dealloc];
 }
 
