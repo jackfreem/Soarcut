@@ -183,7 +183,6 @@ static NSString * const kTextType = @"public.utf8-plain-text";
     FlycutClipping *b = [self clippingWithContents:@"same" displayLength:40];
     XCTAssertEqualObjects(a, b);
 
-    XCTExpectFailure(@"FlycutClipping overrides -isEqual: without overriding -hash, breaking NSSet/NSDictionary use");
     XCTAssertEqual(a.hash, b.hash);
     XCTAssertEqual(([NSSet setWithObjects:a, b, nil].count), (NSUInteger)1);
 }
