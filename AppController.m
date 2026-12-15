@@ -108,6 +108,10 @@ static void pollPasteboardTimerFired(void *context)
 
 - (id)init
 {
+	self = [super init];
+	if (!self)
+		return nil;
+
 	[[NSUserDefaults standardUserDefaults] registerDefaults:[NSDictionary dictionaryWithObjectsAndKeys:
 		[NSDictionary dictionaryWithObjects:[NSArray arrayWithObjects:[NSNumber numberWithInt:9],[NSNumber numberWithLong:1179648],nil] forKeys:[NSArray arrayWithObjects:@"keyCode",@"modifierFlags",nil]],
 		@"ShortcutRecorder mainHotkey",
@@ -176,7 +180,7 @@ static void pollPasteboardTimerFired(void *context)
 	appIconCache = [[NSCache alloc] init];
 	[appIconCache setCountLimit:64];
 
-	return [super init];
+	return self;
 }
 
 - (void)registerOrDeregisterICloudSync

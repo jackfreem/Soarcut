@@ -13,9 +13,10 @@
 // manipulation of the stores.
 
 #import <Foundation/Foundation.h>
+#import <TargetConditionals.h>
 #import "FlycutOperator.h"
 
-#ifdef FLYCUT_MAC
+#if TARGET_OS_OSX
 #import "AppController.h"
 #endif
 
@@ -312,7 +313,7 @@ static int FlycutClampPosition(int position, int count)
         NSString *baseDirectoryString = nil;
         NSString *fileNameWithPath = nil;
 
-#ifdef FLYCUT_MAC
+#if TARGET_OS_OSX
         if ([AppController isAppSandboxed] && ![prefix isEqualToString:@"Autosave "]) {
             // Since the app is sandboxed and this is not an auto-save, the user might want to say where to save it rather than just put it in ~/Library/Containers/..., so show a save dialog.
 
