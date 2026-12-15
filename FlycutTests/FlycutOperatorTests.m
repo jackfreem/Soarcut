@@ -12,8 +12,7 @@
 //  unless a test supplies a fake one, so no NSAlert or NSSavePanel can be shown.
 //
 
-#import <XCTest/XCTest.h>
-#import "FlycutOperator.h"
+#import "FlycutTestCase.h"
 
 static NSString *const kTestType = @"public.utf8-plain-text";
 static NSString *const kTestAppName = @"TestApp";
@@ -68,15 +67,14 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 
 #pragma mark - Tests
 
-@interface FlycutOperatorTests : XCTestCase
+@interface FlycutTestCase ()
 @property (nonatomic, strong) NSMutableDictionary *savedDefaults;
 @property (nonatomic) BOOL domainExisted;
 @property (nonatomic, strong) FOTSaveTarget *saveTarget;
 @property (nonatomic, strong) FOTClippingAddedTarget *addedTarget;
-@property (nonatomic, copy) NSString *tempDirectory;
 @end
 
-@implementation FlycutOperatorTests
+@implementation FlycutTestCase
 
 + (NSArray<NSString *> *)defaultsKeys
 {
@@ -86,7 +84,7 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 			 @"removeDuplicates", @"pasteMovesToTop", @"syncSettingsViaICloud",
 			 @"syncClippingsViaICloud", @"wraparoundBezel", @"stifleRememberResizeWarning",
 			 @"saveForgottenClippings", @"saveForgottenFavorites", @"saveToLocation",
-			 @"autoSaveToLocation", @"displayNum", @"displayLen"];
+			 @"autoSaveToLocation", @"menuSelectionPastes", @"displayNum", @"displayLen"];
 }
 
 - (void)setUp
@@ -214,6 +212,13 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 	FlycutOperator *op = [self makeOperator];
 	return [op shouldSkip:contents ofType:@"public.utf8-plain-text" fromAvailableTypes:types];
 }
+
+@end
+
+@interface FlycutOperatorTests : FlycutTestCase
+@end
+
+@implementation FlycutOperatorTests
 
 #pragma mark - addClipping
 
@@ -802,7 +807,7 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 
 - (void)testHistoryLimitChangeWhileFavoritesSelectedResizesHistory
 {
-	// Bezel "f" then Esc leaves favorites selected; then the history limit is lowered.
+	// Lower the History limit while browsing Favorites.
 	FlycutOperator *op = [self operatorWithClippings:@[@"h1", @"h2", @"h3", @"h4"]];
 	[op saveFromStackToFavorites]; // h4
 	[op saveFromStackToFavorites]; // h3
@@ -861,6 +866,17 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 	[op setRememberNum:1 forPrimaryStore:NO];
 
 	XCTAssertEqual(alerts.alertCount, 2u, @"confirming one list's resize must not silence the other's warning");
+}
+
+- (void)testResizeClampsTheActivePositionOnlyWhenNeeded
+{
+	FlycutOperator *op = [self operatorWithClippings:@[@"a", @"b", @"c"]];
+	[op setStackPositionToLastItem];
+	for (NSNumber *limit in @[@4, @3, @2]) {
+		[op setRememberNum:limit.intValue forPrimaryStore:YES];
+		XCTAssertEqual(op.stackPosition, MIN(2, limit.intValue - 1));
+	}
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"c", @"b"]));
 }
 
 - (void)testShrinkingFavoritesClampsSavedFavoritesPosition
@@ -1050,6 +1066,20 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 	XCTAssertTrue([[files.firstObject lastPathComponent] hasPrefix:@"Clipping "]);
 	NSString *written = [NSString stringWithContentsOfFile:files.firstObject encoding:NSNonLossyASCIIStringEncoding error:nil];
 	XCTAssertEqualObjects(written, @"saved text");
+}
+
+- (void)testRapidResizeSavesEachDroppedClippingAndPersistsTheTrim
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults setBool:YES forKey:@"saveForgottenClippings"];
+	[defaults setInteger:2 forKey:@"savePreference"];
+	FlycutOperator *op = [self operatorWithClippings:@[@"a", @"b", @"c", @"d"]];
+	[op setRememberNum:1 forPrimaryStore:YES];
+	NSMutableSet *saved = [NSMutableSet set];
+	for (NSString *path in self.filesUnderTempDirectory)
+		[saved addObject:[NSString stringWithContentsOfFile:path encoding:NSNonLossyASCIIStringEncoding error:nil]];
+	XCTAssertEqualObjects(saved, ([NSSet setWithArray:@[@"a", @"b", @"c"]]));
+	XCTAssertEqualObjects([self contentsOf:[self makeOperator]], (@[@"d"]));
 }
 
 - (void)testSaveForgottenClippingsAutosavesClippingDroppedByRememberLimit

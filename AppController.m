@@ -829,7 +829,8 @@ static void pollPasteboardTimerFired(void *context)
     if ([flycutOperator restoreStashedStore])
     {
         [bezel setColor:NO];
-        [self updateBezel];
+        if (isBezelDisplayed)
+            [self updateBezel];
     }
 }
 
@@ -897,58 +898,17 @@ static void pollPasteboardTimerFired(void *context)
 
 - (void)moveItemAtStackPositionToTopOfStack
 {
-	if ( [flycutOperator stackPositionIsInBounds] ) {
-		[self pasteIndexAndUpdate: [flycutOperator stackPosition]];
-		[self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
-	} else {
-		[self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
+	NSString *content = [flycutOperator getPasteFromStackPosition];
+	if (content) {
+		[self addClipToPasteboard:content];
+		[self updateMenu];
 	}
-}
-
-- (int)stackPositionForDisplayPosition:(int)position {
-    // If there is an active search, we need to map the menu index to the stack position.
-    NSString* search = [searchBox stringValue];
-    if ( nil != search && 0 != search.length )
-    {
-        NSArray *mapping = [flycutOperator previousIndexes:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"] containing:search];
-        if (position < 0 || (NSUInteger)position >= [mapping count])
-            return -1;
-        return [mapping[position] intValue];
-    }
-
-    return position;
-}
-
-- (void)pasteIndexAndUpdate:(int) position {
-    position = [self stackPositionForDisplayPosition:position];
-    if (position < 0)
-        return;
-
-    NSString *content = [flycutOperator getPasteFromIndex: position];
-    if ( nil != content )
-    {
-        [self addClipToPasteboard:content];
-        [self updateMenu];
-	}
+	[self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
 }
 
 -(BOOL)menuSelectionPastes
 {
 	return [[NSUserDefaults standardUserDefaults] boolForKey:@"menuSelectionPastes"];
-}
-
-- (void)typeIndexAndUpdate:(int)position {
-    position = [self stackPositionForDisplayPosition:position];
-    if (position < 0)
-        return;
-
-    NSString *content = [flycutOperator getPasteFromIndex:position];
-    if ( nil != content )
-    {
-        [self updateMenu];
-        [self performSelector:@selector(hideApp) withObject:nil];
-        [self performSelector:@selector(typeStringAsKeystrokes:) withObject:content afterDelay:0.2];
-    }
 }
 
 - (void)metaKeysReleased
@@ -1265,21 +1225,23 @@ static void pollPasteboardTimerFired(void *context)
 					[self fillBezel];
 				}
 				break;
-            case 's': case 'S': // Save / Save-and-delete
-                {
-                    bool success = [flycutOperator saveFromStack];
-                    [self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
-                    [self restoreStashedStoreAndUpdate];
-
-                    if ( success ) {
-                        if ( modifiers & NSShiftKeyMask ) {
-                            [flycutOperator clearItemAtStackPosition];
-                            [self updateBezel];
-                            [self updateMenu];
-                        }
-                    }
+            case 's': case 'S': { // Save / Save-and-delete
+                FlycutClipping *selected = [flycutOperator clippingAtStackPosition];
+                if (!selected || ![flycutOperator saveFromStack]) {
+                    // Releasing the hotkey after a failed save must not paste the text.
+                    isBezelPinned = YES;
+                    NSBeep();
+                    break;
                 }
+                // Delete from the store we just saved, before returning to History.
+                if ((modifiers & NSShiftKeyMask) && selected == [flycutOperator clippingAtStackPosition]) {
+                    [flycutOperator clearItemAtStackPosition];
+                    [self updateBezel];
+                    [self updateMenu];
+                }
+                [self hideApp];
                 break;
+            }
             case 'f':
                 [flycutOperator toggleToFromFavoritesStore];
                 [bezel setColor:[flycutOperator favoritesStoreIsSelected]];
@@ -1373,7 +1335,7 @@ static void pollPasteboardTimerFired(void *context)
 {
 	isBezelPinned = NO;
 	[self hideBezel];
-	// Favorites are browsed from the bezel; once it closes, go back to History so new copies land there.
+	// Reopen on History while remembering the last Favorites position.
 	[self restoreStashedStoreAndUpdate];
 	[NSApp hide:self];
 }
@@ -1595,26 +1557,24 @@ static void pollPasteboardTimerFired(void *context)
 	dispatch_async(dispatch_get_main_queue(), ^{
 		[jcMenu setMenuChangedMessagesEnabled:NO];
 
-		NSArray *returnedDisplayStrings = [flycutOperator previousDisplayStrings:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"] containing:search];
+		int limit = (int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"];
+		NSArray<FlycutClipping *> *rows = [flycutOperator historyClippings:limit containing:search];
 
-		NSArray *menuItems = [jcMenu itemArray];
-
-		// Replace the dynamic clipping entries with normal and Option-key alternate actions.
-		NSInteger oldItems = [menuItems count]-jcMenuBaseItemsCount;
-		NSInteger newItems = [returnedDisplayStrings count];
-        DLog(@"list=%@, oldItems=%ld, newItems=%ld", returnedDisplayStrings, (long)oldItems, (long)newItems);
-        
+		// Retain the exact clipping for both actions. An index can refer to a
+		// different item by the time the menu finishes tracking.
+		NSInteger oldItems = [jcMenu numberOfItems] - jcMenuBaseItemsCount;
+		NSInteger newItems = rows.count;
         for ( NSInteger i = 0; i < oldItems; i++ )
             [jcMenu removeItemAtIndex:0];
         
         for ( NSInteger i = newItems - 1; i >= 0; i-- )
         {
-            NSString *title = [returnedDisplayStrings objectAtIndex:i];
+            NSString *title = rows[i].displayString;
             NSMenuItem *alternateItem = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Type as Keystrokes: %@", nil), title]
                                                                    action:@selector(processMenuClippingTypingSelection:)
                                                             keyEquivalent:@""];
             [alternateItem setTarget:self];
-            [alternateItem setRepresentedObject:[NSNumber numberWithInteger:i]];
+            [alternateItem setRepresentedObject:rows[i]];
             [alternateItem setAlternate:YES];
             [alternateItem setKeyEquivalentModifierMask:NSEventModifierFlagOption];
             [alternateItem setEnabled:YES];
@@ -1624,7 +1584,7 @@ static void pollPasteboardTimerFired(void *context)
                                               action:@selector(processMenuClippingSelection:)
                                        keyEquivalent:@""];
             [item setTarget:self];
-            [item setRepresentedObject:[NSNumber numberWithInteger:i]];
+            [item setRepresentedObject:rows[i]];
             [item setEnabled:YES];
             [jcMenu insertItem:item atIndex:0];
         }
@@ -1633,20 +1593,29 @@ static void pollPasteboardTimerFired(void *context)
 
 -(IBAction)processMenuClippingSelection:(id)sender
 {
-	int index=(int)[[sender representedObject] integerValue];
-	[self pasteIndexAndUpdate:index];
+	NSString *content = [flycutOperator getPasteFromHistoryClipping:[sender representedObject]];
+	if (!content)
+		return;
 
-	if ( [self menuSelectionPastes] ) {
-		[self performSelector:@selector(hideApp) withObject:nil];
+	[self addClipToPasteboard:content];
+	[self updateMenu];
+	BOOL paste = [self menuSelectionPastes];
+	if (paste) {
+		[self hideApp];
 		[self performSelector:@selector(fakeCommandV) withObject:nil afterDelay:0.2];
 	}
-	[self noteClippingChosenWithSoarcutPasting:[self menuSelectionPastes]];
+	[self noteClippingChosenWithSoarcutPasting:paste];
 }
 
 -(IBAction)processMenuClippingTypingSelection:(id)sender
 {
-	int index=(int)[[sender representedObject] integerValue];
-	[self typeIndexAndUpdate:index];
+	NSString *content = [flycutOperator getPasteFromHistoryClipping:[sender representedObject]];
+	if (!content)
+		return;
+
+	[self updateMenu];
+	[self hideApp];
+	[self performSelector:@selector(typeStringAsKeystrokes:) withObject:content afterDelay:0.2];
 	[self noteClippingChosenWithSoarcutPasting:YES];
 }
 

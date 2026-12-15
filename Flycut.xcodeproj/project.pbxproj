@@ -75,10 +75,31 @@
 		A3B4DB0848B44BD6B5BB6F5C /* FlycutClipping.m in Sources */ = {isa = PBXBuildFile; fileRef = 77DA6B901CB9549B0077917F /* FlycutClipping.m */; };
 		6C746A49AACF444E80F386E7 /* FlycutStore.m in Sources */ = {isa = PBXBuildFile; fileRef = 77DA6B8E1CB9549B0077917F /* FlycutStore.m */; };
 		ED695924B4DA42BD8B923184 /* FlycutOperator.m in Sources */ = {isa = PBXBuildFile; fileRef = 8D0C119E1F147E250046FAA0 /* FlycutOperator.m */; };
-		0A12EF914BD4403A865D5DE2 /* AppControllerTestStub.m in Sources */ = {isa = PBXBuildFile; fileRef = 60B2E03F082B4095B25A86F3 /* AppControllerTestStub.m */; };
+		0A12EF914BD4403A865D5DE2 /* AppControllerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 60B2E03F082B4095B25A86F3 /* AppControllerTests.m */; };
+		CA9229D0083437CFC6B4E740 /* AppController.m in Sources */ = {isa = PBXBuildFile; fileRef = AABE497B09FF9CD000A6A239 /* AppController.m */; };
+		B421D8265CDB28F584D915B0 /* SGHotKey.m in Sources */ = {isa = PBXBuildFile; fileRef = 77A4F3A6139BD72300F39666 /* SGHotKey.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		3AF5D7EDBF30114BE2FE908D /* SGHotKeyCenter.m in Sources */ = {isa = PBXBuildFile; fileRef = 77A4F3A8139BD72300F39666 /* SGHotKeyCenter.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		AAF0F58B11A58978DCF09E5E /* SGKeyCodeTranslator.m in Sources */ = {isa = PBXBuildFile; fileRef = 77A4F3AA139BD72300F39666 /* SGKeyCodeTranslator.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		3EFEAD3E880B68A9FEC11812 /* SGKeyCombo.m in Sources */ = {isa = PBXBuildFile; fileRef = 77A4F3AC139BD72300F39666 /* SGKeyCombo.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		C3D3841B8D538C7186584CE8 /* BezelWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88B139BDEAF000FB3AB /* BezelWindow.m */; };
+		E2D5F774618CCAB9065C61FC /* StarPrompt.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C0A1E5B2F00000000000002 /* StarPrompt.m */; };
+		C23F6ECDAACD540A9D27F1EA /* RoundRecBezierPath.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88D139BDEAF000FB3AB /* RoundRecBezierPath.m */; };
+		D11A6B11A68F26FAA20916C1 /* RoundRecTextField.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88F139BDEAF000FB3AB /* RoundRecTextField.m */; };
+		433DC1050E91B567C443A445 /* SRCommon.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C89F139BDF12000FB3AB /* SRCommon.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		E1AACC813D65F6C1F25A8A5F /* SRKeyCodeTransformer.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C8A1139BDF12000FB3AB /* SRKeyCodeTransformer.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		6DFD58DB5D3A4CFFF768F219 /* SRRecorderCell.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C8A3139BDF12000FB3AB /* SRRecorderCell.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		75B9F4463FC9C340E8548E87 /* SRRecorderControl.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C8A5139BDF12000FB3AB /* SRRecorderControl.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		D19C6F5081682F1447328E28 /* SRValidator.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C8A7139BDF12000FB3AB /* SRValidator.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		D00642ECEA9DB3B8C266320E /* NSWindow+TrueCenter.m in Sources */ = {isa = PBXBuildFile; fileRef = 773ABFB013E9AA1A00AE3969 /* NSWindow+TrueCenter.m */; };
+		678453E3EB7B21F8C62812C2 /* NSWindow+ULIZoomEffect.m in Sources */ = {isa = PBXBuildFile; fileRef = DBEB0C9B1442F2AE0080D24E /* NSWindow+ULIZoomEffect.m */; };
+		F4B893ECF235E3F0CF7EDF1B /* ApplicationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 77AE72BC23CAE81A00F6A44B /* ApplicationServices.framework */; };
+		1316A192B28BDA553DC78104 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1058C7A1FEA54F0111CA2CBB /* Cocoa.framework */; };
+		A3D12C6408FB46F9C0065639 /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 77192A3723D6EADF00EDB9BC /* ServiceManagement.framework */; };
+		5A11B0456564E352E28A2646 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AAFAC84A0A1BD9DD00DC6025 /* Carbon.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AC29891DD25A985DCF257500 /* FlycutTestCase.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FlycutTestCase.h; sourceTree = "<group>"; };
 		5C0A1E5B2F00000000000005 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		0F9BBF55DAEFF5A02C12440A /* soarcut-black.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "soarcut-black.png"; path = "Resources/soarcut-black.png"; sourceTree = "<group>"; };
 		1058C7A1FEA54F0111CA2CBB /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = /System/Library/Frameworks/Cocoa.framework; sourceTree = "<absolute>"; };
@@ -155,7 +176,7 @@
 		DA52D4C7F01F4B6D84A31F6E /* FlycutClippingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FlycutClippingTests.m; sourceTree = "<group>"; };
 		5AFD9F8AED59427CA9ACEC5B /* FlycutStoreTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FlycutStoreTests.m; sourceTree = "<group>"; };
 		6A40599BFD784DCBA4A41E32 /* FlycutOperatorTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FlycutOperatorTests.m; sourceTree = "<group>"; };
-		60B2E03F082B4095B25A86F3 /* AppControllerTestStub.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppControllerTestStub.m; sourceTree = "<group>"; };
+		60B2E03F082B4095B25A86F3 /* AppControllerTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppControllerTests.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -174,6 +195,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F4B893ECF235E3F0CF7EDF1B /* ApplicationServices.framework in Frameworks */,
+				1316A192B28BDA553DC78104 /* Cocoa.framework in Frameworks */,
+				A3D12C6408FB46F9C0065639 /* ServiceManagement.framework in Frameworks */,
+				5A11B0456564E352E28A2646 /* Carbon.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -371,7 +396,8 @@
 				DA52D4C7F01F4B6D84A31F6E /* FlycutClippingTests.m */,
 				5AFD9F8AED59427CA9ACEC5B /* FlycutStoreTests.m */,
 				6A40599BFD784DCBA4A41E32 /* FlycutOperatorTests.m */,
-				60B2E03F082B4095B25A86F3 /* AppControllerTestStub.m */,
+				AC29891DD25A985DCF257500 /* FlycutTestCase.h */,
+				60B2E03F082B4095B25A86F3 /* AppControllerTests.m */,
 			);
 			path = FlycutTests;
 			sourceTree = "<group>";
@@ -603,13 +629,29 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CA9229D0083437CFC6B4E740 /* AppController.m in Sources */,
+				B421D8265CDB28F584D915B0 /* SGHotKey.m in Sources */,
+				3AF5D7EDBF30114BE2FE908D /* SGHotKeyCenter.m in Sources */,
+				AAF0F58B11A58978DCF09E5E /* SGKeyCodeTranslator.m in Sources */,
+				3EFEAD3E880B68A9FEC11812 /* SGKeyCombo.m in Sources */,
+				C3D3841B8D538C7186584CE8 /* BezelWindow.m in Sources */,
+				E2D5F774618CCAB9065C61FC /* StarPrompt.m in Sources */,
+				C23F6ECDAACD540A9D27F1EA /* RoundRecBezierPath.m in Sources */,
+				D11A6B11A68F26FAA20916C1 /* RoundRecTextField.m in Sources */,
+				433DC1050E91B567C443A445 /* SRCommon.m in Sources */,
+				E1AACC813D65F6C1F25A8A5F /* SRKeyCodeTransformer.m in Sources */,
+				6DFD58DB5D3A4CFFF768F219 /* SRRecorderCell.m in Sources */,
+				75B9F4463FC9C340E8548E87 /* SRRecorderControl.m in Sources */,
+				D19C6F5081682F1447328E28 /* SRValidator.m in Sources */,
+				D00642ECEA9DB3B8C266320E /* NSWindow+TrueCenter.m in Sources */,
+				678453E3EB7B21F8C62812C2 /* NSWindow+ULIZoomEffect.m in Sources */,
 				A3B4DB0848B44BD6B5BB6F5C /* FlycutClipping.m in Sources */,
 				6C746A49AACF444E80F386E7 /* FlycutStore.m in Sources */,
 				ED695924B4DA42BD8B923184 /* FlycutOperator.m in Sources */,
 				DA406542CE8F4124AD6E87E8 /* FlycutClippingTests.m in Sources */,
 				1EE4CA879B3140759A3F16A6 /* FlycutStoreTests.m in Sources */,
 				AD6959413E3D40969FEFA8D2 /* FlycutOperatorTests.m in Sources */,
-				0A12EF914BD4403A865D5DE2 /* AppControllerTestStub.m in Sources */,
+				0A12EF914BD4403A865D5DE2 /* AppControllerTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
