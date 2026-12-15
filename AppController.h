@@ -66,7 +66,7 @@
     IBOutlet NSMenu *jcMenu;
     int jcMenuBaseItemsCount;
     IBOutlet NSSearchField *searchBox;
-    NSResponder *menuFirstResponder;
+    __weak NSResponder *menuFirstResponder;
     dispatch_queue_t menuQueue;
     dispatch_queue_t typingQueue;
     NSRunningApplication *currentRunningApplication;

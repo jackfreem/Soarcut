@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Requires macOS 13 Ventura or later.
+- Fixed several memory leaks (the bezel window, cancelled save-location
+  panels, preference views and copies of the clipping list) by moving the
+  app to automatic reference counting.
 - After 20 clippings chosen from the bezel or menu, Soarcut asks once for a GitHub
   star in a small panel under the menu bar icon. It never takes focus, hides itself
   after 15 seconds, and never comes back once closed. "Star Soarcut on GitHub…" is

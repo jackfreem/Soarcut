@@ -16,21 +16,21 @@
 
 -(id) init
 {
-    [self initWithContents:@""
-                  withType:@""
-         withDisplayLength:40
-      withAppLocalizedName:@""
-          withAppBundleURL:nil
-             withTimestamp:0];
+    self = [self initWithContents:@""
+                         withType:@""
+                withDisplayLength:40
+             withAppLocalizedName:@""
+                 withAppBundleURL:nil
+                    withTimestamp:0];
     return self;
 }
 
 -(id) initWithContents:(NSString *)contents withType:(NSString *)type withDisplayLength:(int)displayLength withAppLocalizedName:(NSString *)localizedName withAppBundleURL:(NSString*)bundleURL withTimestamp:(NSInteger)timestamp
 {
-    [super init];
-    clipContents = [[[NSString alloc] init] retain];
-    clipDisplayString = [[[NSString alloc] init] retain];
-    clipType = [[[NSString alloc] init] retain];
+    self = [super init];
+    clipContents = [[NSString alloc] init];
+    clipDisplayString = [[NSString alloc] init];
+    clipType = [[NSString alloc] init];
 
     [self setContents:contents setDisplayLength:displayLength];
     [self setType:type];
@@ -73,10 +73,7 @@
 
 -(void) setContents:(NSString *)newContents setDisplayLength:(int)newDisplayLength
 {
-    id old = clipContents;
-    [newContents retain];
     clipContents = newContents;
-    [old release];
     if ( newDisplayLength  > 0 ) {
         clipDisplayLength = newDisplayLength;
     }
@@ -85,19 +82,13 @@
 
 -(void) setContents:(NSString *)newContents
 {
-    id old = clipContents;
-    [newContents retain];
     clipContents = newContents;
-    [old release];
     [self resetDisplayString];
 }
 
 -(void) setType:(NSString *)newType
 {
-    id old = clipType;
-    [newType retain];
     clipType = newType;
-    [old release];
 }
 
 -(void) setDisplayLength:(int)newDisplayLength
@@ -110,18 +101,12 @@
 
 -(void) setAppLocalizedName:(NSString *)new
 {
-    id old = appLocalizedName;
-    [new retain];
     appLocalizedName = new;
-    [old release];
 }
 
 -(void) setAppBundleURL:(NSString *)new
 {
-    id old = appBundleURL;
-    [new retain];
     appBundleURL = new;
-    [old release];
 }
 
 -(void) setTimestamp:(NSInteger)newTimestamp
@@ -150,7 +135,7 @@ static inline BOOL FlycutIsLineBreak(unichar c)
     static NSCharacterSet *whitespaceSet = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        whitespaceSet = [[NSCharacterSet whitespaceAndNewlineCharacterSet] retain];
+        whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
     });
 
     NSString *newDisplayString = nil;
@@ -179,17 +164,14 @@ static inline BOOL FlycutIsLineBreak(unichar c)
         if ( lineEnd - start > displayLength ) {
             // Too long for display: cut at displayLength (UTF-16 units) and mark it.
             NSString *truncated = [clipContents substringWithRange:NSMakeRange(start, displayLength)];
-            newDisplayString = [[truncated stringByAppendingString:@"…"] retain];
+            newDisplayString = [truncated stringByAppendingString:@"…"];
         } else {
-            newDisplayString = [[NSString alloc] initWithString:[clipContents substringWithRange:NSMakeRange(start, lineEnd - start)]];
+            newDisplayString = [clipContents substringWithRange:NSMakeRange(start, lineEnd - start)];
         }
     } else {
-        newDisplayString = [[NSString alloc] initWithString:@""];
+        newDisplayString = @"";
     }
-
-    // We're resetting the display string, so release the old one.
-    [clipDisplayString release];
-    clipDisplayString = newDisplayString; // owned (+1) via retain/alloc above
+    clipDisplayString = newDisplayString;
 }
 
 -(NSString *) description
@@ -267,17 +249,4 @@ static inline BOOL FlycutIsLineBreak(unichar c)
             [self.contents isEqualToString:otherClip.contents]);
 }
 
-
-
--(void) dealloc
-{
-    [clipContents release];
-    [clipType release];
-    [appLocalizedName release];
-    [appBundleURL release];
-    clipDisplayLength = 0;
-    [clipDisplayString release];
-    clipHasName = 0;
-    [super dealloc];
-}
 @end

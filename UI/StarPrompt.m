@@ -46,7 +46,7 @@ static void StarPromptSaveDismissal(void)
 
 // Pauses the auto-hide while the pointer is over the prompt.
 @interface StarPromptContentView : NSVisualEffectView {
-	id<StarPromptHoverDelegate> hoverDelegate; // not retained; the panel owns this view
+	__weak id<StarPromptHoverDelegate> hoverDelegate; // not retained; the panel owns this view
 }
 - (void)setHoverDelegate:(id<StarPromptHoverDelegate>)delegate;
 @end
@@ -56,14 +56,13 @@ static void StarPromptSaveDismissal(void)
 - (void)updateTrackingAreas
 {
 	[super updateTrackingAreas];
-	for (NSTrackingArea *area in [[self.trackingAreas copy] autorelease])
+	for (NSTrackingArea *area in [self.trackingAreas copy])
 		[self removeTrackingArea:area];
 	NSTrackingArea *area = [[NSTrackingArea alloc] initWithRect:NSZeroRect
 														options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
 														  owner:self
 													   userInfo:nil];
 	[self addTrackingArea:area];
-	[area release];
 }
 - (void)mouseEntered:(NSEvent *)event { [hoverDelegate mouseDidEnterPrompt]; }
 - (void)mouseExited:(NSEvent *)event { [hoverDelegate mouseDidExitPrompt]; }
@@ -83,7 +82,7 @@ static void StarPromptSaveDismissal(void)
 
 static NSTextField *StarPromptLabel(NSString *text, NSFont *font, NSColor *color, NSRect frame)
 {
-	NSTextField *label = [[[NSTextField alloc] initWithFrame:frame] autorelease];
+	NSTextField *label = [[NSTextField alloc] initWithFrame:frame];
 	label.stringValue = text;
 	label.font = font;
 	label.textColor = color;
@@ -142,7 +141,7 @@ static NSImage *StarPromptRoundedMask(CGFloat radius)
 	panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorTransient;
 
 	const CGFloat W = StarPromptWidth, H = StarPromptHeight, pad = 14;
-	StarPromptContentView *content = [[[StarPromptContentView alloc] initWithFrame:NSMakeRect(0, 0, W, H)] autorelease];
+	StarPromptContentView *content = [[StarPromptContentView alloc] initWithFrame:NSMakeRect(0, 0, W, H)];
 	content.material = NSVisualEffectMaterialPopover;
 	content.blendingMode = NSVisualEffectBlendingModeBehindWindow;
 	content.state = NSVisualEffectStateActive;
@@ -157,7 +156,7 @@ static NSImage *StarPromptRoundedMask(CGFloat radius)
 	[content addSubview:StarPromptLabel(@"Give us a star on GitHub to let us know!", [NSFont systemFontOfSize:12], [NSColor secondaryLabelColor],
 										NSMakeRect(40, H - pad - 36, W - 40 - pad, 16))];
 
-	StarPromptButton *closeButton = [[[StarPromptButton alloc] initWithFrame:NSMakeRect(W - 26, H - 26, 14, 14)] autorelease];
+	StarPromptButton *closeButton = [[StarPromptButton alloc] initWithFrame:NSMakeRect(W - 26, H - 26, 14, 14)];
 	closeButton.bordered = NO;
 	closeButton.image = [NSImage imageNamed:NSImageNameStopProgressTemplate];
 	closeButton.imageScaling = NSImageScaleProportionallyDown;
@@ -166,7 +165,7 @@ static NSImage *StarPromptRoundedMask(CGFloat radius)
 	[closeButton setAccessibilityLabel:@"Close"];
 	[content addSubview:closeButton];
 
-	StarPromptButton *starButton = [[[StarPromptButton alloc] initWithFrame:NSZeroRect] autorelease];
+	StarPromptButton *starButton = [[StarPromptButton alloc] initWithFrame:NSZeroRect];
 	starButton.title = @"Star on GitHub";
 	starButton.bezelStyle = NSBezelStyleRounded;
 	if (@available(macOS 10.14, *))
@@ -179,7 +178,7 @@ static NSImage *StarPromptRoundedMask(CGFloat radius)
 	[starButton setFrameOrigin:NSMakePoint(W - pad - NSWidth(starButton.frame) + 6, 8)];
 	[content addSubview:starButton];
 
-	StarPromptButton *dismissButton = [[[StarPromptButton alloc] initWithFrame:NSZeroRect] autorelease];
+	StarPromptButton *dismissButton = [[StarPromptButton alloc] initWithFrame:NSZeroRect];
 	dismissButton.title = @"Dismiss";
 	dismissButton.bezelStyle = NSBezelStyleRounded;
 	dismissButton.bordered = NO;
@@ -198,8 +197,6 @@ static NSImage *StarPromptRoundedMask(CGFloat radius)
 - (void)dealloc
 {
 	[hideTimer invalidate];
-	[panel release];
-	[super dealloc];
 }
 
 - (void)startHideTimer
@@ -235,18 +232,16 @@ static NSImage *StarPromptRoundedMask(CGFloat radius)
 	if (saveDismissal)
 		StarPromptSaveDismissal();
 
-	NSPanel *closingPanel = [panel retain];
+	NSPanel *closingPanel = panel;
 	[NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
 		context.duration = 0.2;
 		[[closingPanel animator] setAlphaValue:0];
 	} completionHandler:^{
 		[closingPanel orderOut:nil];
-		[closingPanel release];
 	}];
 
 	if (visiblePanel == self) {
 		visiblePanel = nil;
-		[self autorelease];
 	}
 }
 
@@ -306,14 +301,13 @@ static NSImage *StarPromptRoundedMask(CGFloat radius)
 		return;
 
 	shownThisLaunch = YES;
-	[statusItem retain];
+
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(StarPromptDelayAfterPaste * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 		// The menu's "Star Soarcut on GitHub…" item may have dismissed it meanwhile.
 		if (![[NSUserDefaults standardUserDefaults] boolForKey:StarPromptDismissedKey]) {
 			visiblePanel = [[StarPromptPanel alloc] initNearStatusItem:statusItem];
 			[visiblePanel show];
 		}
-		[statusItem release];
 	});
 }
 

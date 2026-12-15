@@ -76,12 +76,10 @@ release app's Accessibility permission, preferences and history.
 1. In Xcode, sign in under **Settings > Apple Accounts**.
 2. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and set your Team
    ID, so rebuilds keep one signature and Accessibility permission survives them.
-3. Quit the release Soarcut (both use Shift-Cmd-V), then build and run. Xcode 27+
-   can't target the project's macOS 10.13 minimum, hence the override:
+3. Quit the release Soarcut (both use Shift-Cmd-V), then build and run on macOS 13 or later.
 
    ```
    xcodebuild -project Flycut.xcodeproj -scheme Flycut -configuration Debug \
-     -derivedDataPath build/dev -allowProvisioningUpdates \
-     MACOSX_DEPLOYMENT_TARGET=12.0 build
+     -derivedDataPath build/dev -allowProvisioningUpdates build
    open "build/dev/Build/Products/Debug/Soarcut Dev.app"
    ```
