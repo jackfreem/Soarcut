@@ -194,6 +194,7 @@ static void pollPasteboardTimerFired(void *context)
     if (!suppressAlert && AXIsProcessTrustedWithOptions != NULL && !AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef) (options))) {
         NSAlert *alert = [NSAlert alertWithMessageText:@"Soarcut" defaultButton:@"OK" alternateButton:nil otherButton:nil informativeTextWithFormat:@"For correct functioning of the app please tick Soarcut in Accessibility apps list"];
         alert.showsSuppressionButton = YES;
+        [NSApp activateIgnoringOtherApps:YES];
         [alert runModal];
         if (alert.suppressionButton.state == NSOnState) {
             [[NSUserDefaults standardUserDefaults] setValue:[NSNumber numberWithBool:YES]
@@ -214,6 +215,7 @@ static void pollPasteboardTimerFired(void *context)
         if (!suppressAlert) {
             NSAlert *alert = [NSAlert alertWithMessageText:@"Soarcut" defaultButton:@"OK" alternateButton:nil otherButton:nil informativeTextWithFormat:@"Unfortunatly due to some app sandbox security restrictions from Apple Flycut may not correctly function on MacOSX 10.13 or lower. You can download non sandboxed version here: https://github.com/TermiT/Flycut/releases"];
             alert.showsSuppressionButton = YES;
+            [NSApp activateIgnoringOtherApps:YES];
             [alert runModal];
             if (alert.suppressionButton.state == NSOnState) {
                 [[NSUserDefaults standardUserDefaults] setValue:[NSNumber numberWithBool:YES]
@@ -332,8 +334,7 @@ static void pollPasteboardTimerFired(void *context)
     });
     [self registerOrDeregisterICloudSync];
 
-    [NSApp activateIgnoringOtherApps: YES];
-    
+    // A background launch has no window to receive keyboard input. Activate only for alerts.
     // Check if the app has Accessibility permission
     [self showAccessibilityAlert];
     [self showOldOSXAlert];
@@ -353,6 +354,7 @@ static void pollPasteboardTimerFired(void *context)
 
 -(void)menuWillOpen:(NSMenu *)menu
 {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(activateSearchBox) object:nil];
     NSEvent *event = [NSApp currentEvent];
     if([event modifierFlags] & NSAlternateKeyMask) {
         [menu cancelTracking];
@@ -364,47 +366,20 @@ static void pollPasteboardTimerFired(void *context)
             pbCount = [NSNumber numberWithInt:[jcPasteboard changeCount]];
         }
         [flycutOperator setDisableStoreTo:disableStore];
+        return;
     }
-    else
-    {
-        // We need to do a little trick to get the search box functional.  Figure out what is currently active.
-        // frontmostApplication is O(1), unlike scanning every running application.  It can be nil if nothing is frontmost.
-        NSRunningApplication *currApp = [[NSWorkspace sharedWorkspace] frontmostApplication];
 
-        // Compare by process rather than localized name so this holds for both Soarcut and Soarcut Dev, and so a nil currApp reads as "not us".
-        if ( nil == currApp || [currApp processIdentifier] != getpid() )
-        {
-            // We haven't activated Soarcut yet.
-            currentRunningApplication = currApp; // Remember what app we came from.
-            [menu cancelTracking]; // Prevent the menu from displaying, since activateIgnoringOtherApps would close it anyway.
-            [NSApp activateIgnoringOtherApps: YES]; // Required to make the search field firstResponder any good.
-            [self performSelector:@selector(showMenuAfterActivation) withObject:nil afterDelay:0.2 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]]; // Because we really do want the menu open.
-        }
-        else
-        {
-            // Flycut is now active, so set the first responder once the menu opens.
-            [self performSelector:@selector(activateSearchBox) withObject:nil afterDelay:0.2 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
-        }
-    }
+    // AppKit already tracks the status item's menu. Cancelling and reopening it
+    // to activate Soarcut can re-enter menuWillOpen: while another app is still
+    // frontmost. Focus only the search field in this tracking session.
+    [self performSelector:@selector(activateSearchBox) withObject:nil afterDelay:0.2
+                  inModes:@[NSRunLoopCommonModes]];
 }
 
 -(void)menuDidClose:(NSMenu *)menu
 {
-    // The method the menu triggers may clear currentRunningApplication, but that method won't be called until after the menu has closed.  Queue a call to the reactivate method that will come up after the method resulting from the menu.
-    [self performSelector:@selector(reactivateCurrentRunningApplication) withObject:nil afterDelay:0.0 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
-}
-
--(void)reactivateCurrentRunningApplication
-{
-    // Return focus to application that the menu search box stole from.
-    if ( nil != currentRunningApplication )
-    {
-        // But only if the bezel hasn't opened since the menu closed.  This happens if the bezel hotkey is pressed while the menu is open.  The bezel won't display until the menu closes, but will then display.
-        if (!isBezelDisplayed)
-            [currentRunningApplication activateWithOptions: NSApplicationActivateIgnoringOtherApps];
-        // Paste from the bezel in this scenario works fine, so forget this resource in both cases.
-        currentRunningApplication = nil;
-    }
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(activateSearchBox) object:nil];
+    menuFirstResponder = nil;
 }
 
 -(bool)toggleMenuIconDisabled
@@ -428,20 +403,19 @@ static void pollPasteboardTimerFired(void *context)
     return false;
 }
 
-- (void)showMenuAfterActivation
-{
-    [statusItem popUpStatusItemMenu:jcMenu];
-}
-
 - (void)activateSearchBox
 {
-    menuFirstResponder = [[searchBox window] firstResponder]; // So we can return control to normal menu function if the user presses an arrow key.
-    [[searchBox window] makeFirstResponder:searchBox]; // So the search box works.
+    NSWindow *window = searchBox.window;
+    if (!window.isVisible || searchBox.currentEditor)
+        return;
+
+    // Arrow keys hand control back to the menu's original responder.
+    menuFirstResponder = window.firstResponder;
+    [window makeFirstResponder:searchBox];
 }
 
 -(IBAction) activateAndOrderFrontStandardAboutPanel:(id)sender
 {
-    currentRunningApplication = nil; // So it doesn't get pulled foreground atop the about panel.
     [[NSApplication sharedApplication] activateIgnoringOtherApps:YES];
     [[NSApplication sharedApplication] orderFrontStandardAboutPanel:sender];
 }
@@ -793,7 +767,6 @@ static void pollPasteboardTimerFired(void *context)
 
 -(IBAction) showPreferencePanel:(id)sender
 {
-    currentRunningApplication = nil; // So it doesn't get pulled foreground atop the preference panel.
 	if ([prefsPanel respondsToSelector:@selector(setCollectionBehavior:)])
 		[prefsPanel setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces];
 	[NSApp activateIgnoringOtherApps: YES];

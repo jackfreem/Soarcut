@@ -68,7 +68,6 @@
     IBOutlet NSSearchField *searchBox;
     __weak NSResponder *menuFirstResponder;
     dispatch_queue_t typingQueue;
-    NSRunningApplication *currentRunningApplication;
     IBOutlet NSSlider * heightSlider;
     IBOutlet NSSlider * widthSlider;
     

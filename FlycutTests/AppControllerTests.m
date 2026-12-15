@@ -3,6 +3,15 @@
 
 @interface AppController (MenuTesting)
 - (void)updateMenuContaining:(NSString *)search;
+- (void)activateSearchBox;
+@end
+
+@interface TrackingMenu : NSMenu
+@property (nonatomic) NSUInteger cancellations;
+@end
+
+@implementation TrackingMenu
+- (void)cancelTracking { self.cancellations++; }
 @end
 
 // Run the real key and menu handlers without a nib, global shortcuts, system
@@ -12,9 +21,11 @@
 @property (nonatomic, copy) NSString *typed;
 @property (nonatomic) NSUInteger pastes;
 @property (nonatomic) NSUInteger choices;
+@property (nonatomic) NSUInteger focusRequests;
 @end
 
 @implementation TestController
+- (void)activateSearchBox { self.focusRequests++; }
 - (void)showBezel {}
 - (void)addClipToPasteboard:(NSString *)content { self.copied = content; }
 - (void)noteClippingChosenWithSoarcutPasting:(BOOL)paste { self.choices++; }
@@ -69,6 +80,38 @@
 	XCTestExpectation *ready = [self expectationWithDescription:@"Menu rendered on main queue"];
 	dispatch_async(dispatch_get_main_queue(), ^{ [ready fulfill]; });
 	[self waitForExpectations:@[ready] timeout:2];
+}
+
+- (void)testStatusMenuKeepsNativeTrackingAndFocusesSearchOnce
+{
+	TrackingMenu *menu = [[TrackingMenu alloc] initWithTitle:@"History"];
+	[self.controller setValue:menu forKey:@"jcMenu"];
+	// Multiple open callbacks must never cancel the menu or queue another popup.
+	for (int i = 0; i < 10; i++)
+		[self.controller menuWillOpen:menu];
+	XCTAssertEqual(menu.cancellations, 0u);
+	[self waitForMenuFocus];
+	XCTAssertEqual(self.controller.focusRequests, 1u);
+	[self.controller menuDidClose:menu];
+}
+
+- (void)testDismissingMenuBeforeSearchFocusCancelsPendingWork
+{
+	for (int i = 0; i < 10; i++) {
+		[self.controller menuWillOpen:self.menu];
+		[self.controller menuDidClose:self.menu];
+	}
+	[self waitForMenuFocus];
+	XCTAssertEqual(self.controller.focusRequests, 0u);
+}
+
+- (void)waitForMenuFocus
+{
+	// Run past the delayed selector without showing a menu or moving real focus.
+	XCTestExpectation *settled = [self expectationWithDescription:@"Menu focus callbacks settled"];
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC),
+		dispatch_get_main_queue(), ^{ [settled fulfill]; });
+	[self waitForExpectations:@[settled] timeout:2];
 }
 
 - (void)testDeleteFavoriteThenEscapeKeepsHistoryMenuAndPasteAligned
