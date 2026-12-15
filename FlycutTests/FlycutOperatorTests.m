@@ -582,10 +582,10 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 
 - (void)testDeleteFromStalePositionIsIgnored
 {
-	// Bezel left on the 5th clipping, then the history limit is lowered to 2 in Preferences.
-	FlycutOperator *op = [self operatorWithClippings:@[@"a", @"b", @"c", @"d", @"e"]];
-	[op setStackPositionTo:4];
-	[op setRememberNum:2 forPrimaryStore:YES];
+	// A second Delete can arrive before the controller redraws and clamps the selection.
+	FlycutOperator *op = [self operatorWithClippings:@[@"c", @"d", @"e"]];
+	XCTAssertTrue([op setStackPositionToLastItem]);
+	XCTAssertTrue([op clearItemAtStackPosition]);
 	XCTAssertFalse([op stackPositionIsInBounds]);
 
 	XCTAssertNoThrow(XCTAssertFalse([op clearItemAtStackPosition]));

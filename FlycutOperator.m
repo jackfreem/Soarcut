@@ -623,7 +623,7 @@
 
 -(bool)stackPositionIsInBounds
 {
-	return ( [clippingStore jcListCount] > 0 && [clippingStore jcListCount] > stackPosition );
+	return stackPosition >= 0 && stackPosition < [clippingStore jcListCount];
 }
 
 -(void)clearList
