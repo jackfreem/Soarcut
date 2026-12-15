@@ -20,7 +20,7 @@
 #import "FlycutOperator.h"
 #import "SGHotKey.h"
 
-@class SGHotKey;
+@class SGHotKey, MenuSearchView;
 
 @interface AppController : NSObject <NSMenuDelegate, NSApplicationDelegate, FlycutStoreDelegate, FlycutOperatorDelegate, BezelWindowDelegate> {
     BezelWindow					*bezel;
@@ -66,7 +66,7 @@
     IBOutlet NSMenu *jcMenu;
     int jcMenuBaseItemsCount;
     IBOutlet NSSearchField *searchBox;
-    __weak NSResponder *menuFirstResponder;
+    MenuSearchView *menuSearchView;
     dispatch_queue_t typingQueue;
     IBOutlet NSSlider * heightSlider;
     IBOutlet NSSlider * widthSlider;
@@ -99,7 +99,6 @@
 -(IBAction)clearClippingList:(id)sender;
 -(IBAction)mergeClippingList:(id)sender;
 -(void)controlTextDidChange:(NSNotification *)aNotification;
--(BOOL)control:(NSControl *)control textView:(NSTextView *)fieldEditor doCommandBySelector:(SEL)commandSelector;
 -(IBAction)searchItems:(id)sender;
 
 // Hotkey related

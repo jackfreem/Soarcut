@@ -16,7 +16,9 @@
 		7761C890139BDEAF000FB3AB /* BezelWindow.h in Headers */ = {isa = PBXBuildFile; fileRef = 7761C88A139BDEAF000FB3AB /* BezelWindow.h */; };
 		7761C891139BDEAF000FB3AB /* BezelWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88B139BDEAF000FB3AB /* BezelWindow.m */; };
 		5C0A1E5B2F00000000000003 /* StarPrompt.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C0A1E5B2F00000000000001 /* StarPrompt.h */; };
+		9E63A071F7E34CCBBE0913E3 /* MenuSearchView.h in Headers */ = {isa = PBXBuildFile; fileRef = 9E63A071F7E34CCBBE0913E1 /* MenuSearchView.h */; };
 		5C0A1E5B2F00000000000004 /* StarPrompt.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C0A1E5B2F00000000000002 /* StarPrompt.m */; };
+		9E63A071F7E34CCBBE0913E4 /* MenuSearchView.m in Sources */ = {isa = PBXBuildFile; fileRef = 9E63A071F7E34CCBBE0913E2 /* MenuSearchView.m */; };
 		7761C892139BDEAF000FB3AB /* RoundRecBezierPath.h in Headers */ = {isa = PBXBuildFile; fileRef = 7761C88C139BDEAF000FB3AB /* RoundRecBezierPath.h */; };
 		7761C893139BDEAF000FB3AB /* RoundRecBezierPath.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88D139BDEAF000FB3AB /* RoundRecBezierPath.m */; };
 		7761C894139BDEAF000FB3AB /* RoundRecTextField.h in Headers */ = {isa = PBXBuildFile; fileRef = 7761C88E139BDEAF000FB3AB /* RoundRecTextField.h */; };
@@ -83,6 +85,7 @@
 		3EFEAD3E880B68A9FEC11812 /* SGKeyCombo.m in Sources */ = {isa = PBXBuildFile; fileRef = 77A4F3AC139BD72300F39666 /* SGKeyCombo.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
 		C3D3841B8D538C7186584CE8 /* BezelWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88B139BDEAF000FB3AB /* BezelWindow.m */; };
 		E2D5F774618CCAB9065C61FC /* StarPrompt.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C0A1E5B2F00000000000002 /* StarPrompt.m */; };
+		9E63A071F7E34CCBBE0913E5 /* MenuSearchView.m in Sources */ = {isa = PBXBuildFile; fileRef = 9E63A071F7E34CCBBE0913E2 /* MenuSearchView.m */; };
 		C23F6ECDAACD540A9D27F1EA /* RoundRecBezierPath.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88D139BDEAF000FB3AB /* RoundRecBezierPath.m */; };
 		D11A6B11A68F26FAA20916C1 /* RoundRecTextField.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C88F139BDEAF000FB3AB /* RoundRecTextField.m */; };
 		433DC1050E91B567C443A445 /* SRCommon.m in Sources */ = {isa = PBXBuildFile; fileRef = 7761C89F139BDF12000FB3AB /* SRCommon.m */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
@@ -118,7 +121,9 @@
 		7761C88A139BDEAF000FB3AB /* BezelWindow.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BezelWindow.h; sourceTree = "<group>"; };
 		7761C88B139BDEAF000FB3AB /* BezelWindow.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BezelWindow.m; sourceTree = "<group>"; };
 		5C0A1E5B2F00000000000001 /* StarPrompt.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StarPrompt.h; sourceTree = "<group>"; };
+		9E63A071F7E34CCBBE0913E1 /* MenuSearchView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MenuSearchView.h; sourceTree = "<group>"; };
 		5C0A1E5B2F00000000000002 /* StarPrompt.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = StarPrompt.m; sourceTree = "<group>"; };
+		9E63A071F7E34CCBBE0913E2 /* MenuSearchView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MenuSearchView.m; sourceTree = "<group>"; };
 		7761C88C139BDEAF000FB3AB /* RoundRecBezierPath.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RoundRecBezierPath.h; sourceTree = "<group>"; };
 		7761C88D139BDEAF000FB3AB /* RoundRecBezierPath.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = RoundRecBezierPath.m; sourceTree = "<group>"; };
 		7761C88E139BDEAF000FB3AB /* RoundRecTextField.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RoundRecTextField.h; sourceTree = "<group>"; };
@@ -336,7 +341,9 @@
 				7761C88A139BDEAF000FB3AB /* BezelWindow.h */,
 				7761C88B139BDEAF000FB3AB /* BezelWindow.m */,
 				5C0A1E5B2F00000000000001 /* StarPrompt.h */,
+				9E63A071F7E34CCBBE0913E1 /* MenuSearchView.h */,
 				5C0A1E5B2F00000000000002 /* StarPrompt.m */,
+				9E63A071F7E34CCBBE0913E2 /* MenuSearchView.m */,
 				7761C88C139BDEAF000FB3AB /* RoundRecBezierPath.h */,
 				7761C88D139BDEAF000FB3AB /* RoundRecBezierPath.m */,
 				7761C88E139BDEAF000FB3AB /* RoundRecTextField.h */,
@@ -415,6 +422,7 @@
 				77A4F3B3139BD72300F39666 /* SGKeyCombo.h in Headers */,
 				7761C890139BDEAF000FB3AB /* BezelWindow.h in Headers */,
 				5C0A1E5B2F00000000000003 /* StarPrompt.h in Headers */,
+				9E63A071F7E34CCBBE0913E3 /* MenuSearchView.h in Headers */,
 				7761C892139BDEAF000FB3AB /* RoundRecBezierPath.h in Headers */,
 				7761C894139BDEAF000FB3AB /* RoundRecTextField.h in Headers */,
 				7761C899139BDEC4000FB3AB /* UKPrefsPanel.h in Headers */,
@@ -609,6 +617,7 @@
 				77A4F3B4139BD72300F39666 /* SGKeyCombo.m in Sources */,
 				7761C891139BDEAF000FB3AB /* BezelWindow.m in Sources */,
 				5C0A1E5B2F00000000000004 /* StarPrompt.m in Sources */,
+				9E63A071F7E34CCBBE0913E4 /* MenuSearchView.m in Sources */,
 				7761C893139BDEAF000FB3AB /* RoundRecBezierPath.m in Sources */,
 				7761C895139BDEAF000FB3AB /* RoundRecTextField.m in Sources */,
 				7761C89A139BDEC4000FB3AB /* UKPrefsPanel.m in Sources */,
@@ -636,6 +645,7 @@
 				3EFEAD3E880B68A9FEC11812 /* SGKeyCombo.m in Sources */,
 				C3D3841B8D538C7186584CE8 /* BezelWindow.m in Sources */,
 				E2D5F774618CCAB9065C61FC /* StarPrompt.m in Sources */,
+				9E63A071F7E34CCBBE0913E5 /* MenuSearchView.m in Sources */,
 				C23F6ECDAACD540A9D27F1EA /* RoundRecBezierPath.m in Sources */,
 				D11A6B11A68F26FAA20916C1 /* RoundRecTextField.m in Sources */,
 				433DC1050E91B567C443A445 /* SRCommon.m in Sources */,

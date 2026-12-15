@@ -19,6 +19,7 @@
 #import "NSWindow+TrueCenter.h"
 #import "NSWindow+ULIZoomEffect.h"
 #import "StarPrompt.h"
+#import "MenuSearchView.h"
 #import <ApplicationServices/ApplicationServices.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <ServiceManagement/ServiceManagement.h>
@@ -293,6 +294,7 @@ static void pollPasteboardTimerFired(void *context)
             statusItemWithLength:NSVariableStatusItemLength];
     [statusItem setHighlightMode:YES];
     [self switchMenuIconTo: [[NSUserDefaults standardUserDefaults] integerForKey:@"menuIcon"]];
+    menuSearchView = [MenuSearchView installForSearchField:searchBox];
 	[statusItem setMenu:jcMenu];
     [jcMenu setDelegate:self];
     [self addStarOnGitHubMenuItem];
@@ -354,9 +356,13 @@ static void pollPasteboardTimerFired(void *context)
 
 -(void)menuWillOpen:(NSMenu *)menu
 {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(activateSearchBox) object:nil];
-    NSEvent *event = [NSApp currentEvent];
-    if([event modifierFlags] & NSAlternateKeyMask) {
+    [self openMenu:menu modifierFlags:NSApp.currentEvent.modifierFlags];
+}
+
+- (void)openMenu:(NSMenu *)menu modifierFlags:(NSEventModifierFlags)flags
+{
+    if (flags & NSEventModifierFlagOption) {
+        menuSearchView.menuOpen = NO;
         [menu cancelTracking];
         bool disableStore = [self toggleMenuIconDisabled];
         if (!disableStore)
@@ -369,17 +375,14 @@ static void pollPasteboardTimerFired(void *context)
         return;
     }
 
-    // AppKit already tracks the status item's menu. Cancelling and reopening it
-    // to activate Soarcut can re-enter menuWillOpen: while another app is still
-    // frontmost. Focus only the search field in this tracking session.
-    [self performSelector:@selector(activateSearchBox) withObject:nil afterDelay:0.2
-                  inModes:@[NSRunLoopCommonModes]];
+    // AppKit owns tracking and arrow navigation. Never reopen the menu or
+    // send synthetic arrow keys to whichever application is frontmost.
+    menuSearchView.menuOpen = YES;
 }
 
 -(void)menuDidClose:(NSMenu *)menu
 {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(activateSearchBox) object:nil];
-    menuFirstResponder = nil;
+    menuSearchView.menuOpen = NO;
 }
 
 -(bool)toggleMenuIconDisabled
@@ -401,17 +404,6 @@ static void pollPasteboardTimerFired(void *context)
         statusItemImage = nil;
     }
     return false;
-}
-
-- (void)activateSearchBox
-{
-    NSWindow *window = searchBox.window;
-    if (!window.isVisible || searchBox.currentEditor)
-        return;
-
-    // Arrow keys hand control back to the menu's original responder.
-    menuFirstResponder = window.firstResponder;
-    [window makeFirstResponder:searchBox];
 }
 
 -(IBAction) activateAndOrderFrontStandardAboutPanel:(id)sender
@@ -984,7 +976,7 @@ static void pollPasteboardTimerFired(void *context)
             }
 
             // Type only into the app the user came from, and stop if they switch apps mid-way so the rest
-            // isn't typed into the wrong window. The menu path briefly activates Soarcut, so wait for focus to return.
+            // isn't typed into the wrong window. Preferences may still have focus while Soarcut hides.
             pid_t ownPID = getpid();
             pid_t targetPID = [[[NSWorkspace sharedWorkspace] frontmostApplication] processIdentifier];
             for ( int i = 0; targetPID == ownPID && i < 50; i++ ) {
@@ -1017,12 +1009,6 @@ static void pollPasteboardTimerFired(void *context)
     });
 }
 
-/*" +fakeDownArrow synthesizes keyboard events for the down-arrow key. "*/
--(void)fakeDownArrow { [self fakeKey:@125 withCommandFlag:FALSE]; }
-
-/*" +fakeUpArrow synthesizes keyboard events for the up-arrow key. "*/
--(void)fakeUpArrow { [self fakeKey:@126 withCommandFlag:FALSE]; }
-
 // Perform the search and display updated results when the user types.
 -(void)controlTextDidChange:(NSNotification *)aNotification
 {
@@ -1035,25 +1021,6 @@ static void pollPasteboardTimerFired(void *context)
 {
     NSString* search = [searchBox stringValue];
     [self updateMenuContaining:search];
-}
-
-// Catch keystrokes in the search field and look for arrows.
--(BOOL)control:(NSControl *)control textView:(NSTextView *)fieldEditor doCommandBySelector:(SEL)commandSelector
-{
-    if( commandSelector == @selector(moveUp:) )
-    {
-        [[searchBox window] makeFirstResponder:menuFirstResponder];
-        [self fakeUpArrow];
-        return YES;    // We handled this command; don't pass it on
-    }
-    if( commandSelector == @selector(moveDown:) )
-    {
-        [[searchBox window] makeFirstResponder:menuFirstResponder];
-        [self fakeDownArrow];
-        return YES;    // We handled this command; don't pass it on
-    }
-
-    return NO;    // Default handling of the command
 }
 
 - (void)processPasteboardChange
