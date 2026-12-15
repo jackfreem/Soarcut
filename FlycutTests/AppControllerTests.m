@@ -1,8 +1,36 @@
 #import "FlycutTestCase.h"
 #import "AppController.h"
+#import "MenuSearchView.h"
 
 @interface AppController (MenuTesting)
 - (void)updateMenuContaining:(NSString *)search;
+- (void)openMenu:(NSMenu *)menu modifierFlags:(NSEventModifierFlags)flags;
+@end
+
+@interface TrackingMenu : NSMenu
+@property (nonatomic) NSUInteger cancellations;
+@end
+
+@implementation TrackingMenu
+- (void)cancelTracking { self.cancellations++; }
+@end
+
+// Exercise real AppKit responder changes without ordering a window onscreen.
+@interface SearchTestWindow : NSWindow
+@property (nonatomic) NSUInteger searchRequests;
+@property (nonatomic) BOOL rejectSearch;
+@end
+
+@implementation SearchTestWindow
+- (BOOL)makeFirstResponder:(NSResponder *)responder
+{
+	if ([responder isKindOfClass:NSSearchField.class]) {
+		self.searchRequests++;
+		if (self.rejectSearch)
+			return NO;
+	}
+	return [super makeFirstResponder:responder];
+}
 @end
 
 // Run the real key and menu handlers without a nib, global shortcuts, system
@@ -12,9 +40,11 @@
 @property (nonatomic, copy) NSString *typed;
 @property (nonatomic) NSUInteger pastes;
 @property (nonatomic) NSUInteger choices;
+@property (nonatomic) BOOL capturePaused;
 @end
 
 @implementation TestController
+- (bool)toggleMenuIconDisabled { self.capturePaused = !self.capturePaused; return self.capturePaused; }
 - (void)showBezel {}
 - (void)addClipToPasteboard:(NSString *)content { self.copied = content; }
 - (void)noteClippingChosenWithSoarcutPasting:(BOOL)paste { self.choices++; }
@@ -69,6 +99,134 @@
 	XCTestExpectation *ready = [self expectationWithDescription:@"Menu rendered on main queue"];
 	dispatch_async(dispatch_get_main_queue(), ^{ [ready fulfill]; });
 	[self waitForExpectations:@[ready] timeout:2];
+}
+
+- (SearchTestWindow *)prepareSearchMenu
+{
+	[NSApplication sharedApplication];
+	self.menu = [[TrackingMenu alloc] initWithTitle:@"History"];
+	NSView *row = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 240, 34)];
+	NSSearchField *field = [[NSSearchField alloc] initWithFrame:NSMakeRect(10, 5, 220, 24)];
+	[row addSubview:field];
+	[self.menu addItemWithTitle:@"Search" action:nil keyEquivalent:@""].view = row;
+	MenuSearchView *host = [MenuSearchView installForSearchField:field];
+	XCTAssertNotNil(host);
+	[self.controller setValue:self.menu forKey:@"jcMenu"];
+	[self.controller setValue:field forKey:@"searchBox"];
+	[self.controller setValue:host forKey:@"menuSearchView"];
+	[self.controller setValue:@(self.menu.numberOfItems) forKey:@"jcMenuBaseItemsCount"];
+	return [[SearchTestWindow alloc] initWithContentRect:row.bounds styleMask:NSWindowStyleMaskBorderless
+		backing:NSBackingStoreBuffered defer:NO];
+}
+
+- (void)testSearchFocusFollowsAttachmentOncePerOpening
+{
+	SearchTestWindow *window = [self prepareSearchMenu];
+	NSSearchField *field = [self.controller valueForKey:@"searchBox"];
+	NSView *host = [self.menu itemAtIndex:0].view;
+	[self.controller menuWillOpen:self.menu];
+	XCTAssertEqual(window.searchRequests, 0u);
+	[window.contentView addSubview:host];
+	XCTAssertEqual(window.searchRequests, 1u);
+	XCTAssertNotNil(field.currentEditor);
+	XCTAssertEqual(window.firstResponder, field.currentEditor);
+
+	// Repeated callbacks and menu layout changes must not steal focus back.
+	[window makeFirstResponder:nil];
+	[self.controller menuWillOpen:self.menu];
+	[host removeFromSuperview];
+	[window.contentView addSubview:host];
+	XCTAssertEqual(window.searchRequests, 1u);
+	XCTAssertNil(field.currentEditor);
+	XCTAssertEqual(((TrackingMenu *)self.menu).cancellations, 0u);
+
+	[self.controller menuDidClose:self.menu];
+	[host removeFromSuperview];
+	[self.controller menuWillOpen:self.menu];
+	[window.contentView addSubview:host];
+	XCTAssertEqual(window.searchRequests, 2u);
+	XCTAssertNotNil(field.currentEditor);
+}
+
+- (void)testDismissalBeforeAttachmentLeavesSearchAlone
+{
+	SearchTestWindow *window = [self prepareSearchMenu];
+	for (int i = 0; i < 10; i++) {
+		[self.controller menuWillOpen:self.menu];
+		[self.controller menuDidClose:self.menu];
+	}
+	[window.contentView addSubview:[self.menu itemAtIndex:0].view];
+	XCTAssertEqual(window.searchRequests, 0u);
+
+	// Also handle attachment before the open callback.
+	[self.controller menuWillOpen:self.menu];
+	XCTAssertEqual(window.searchRequests, 1u);
+}
+
+- (void)testRefusedFocusWaitsForNextMenuOpening
+{
+	SearchTestWindow *window = [self prepareSearchMenu];
+	window.rejectSearch = YES;
+	NSView *host = [self.menu itemAtIndex:0].view;
+	[self.controller menuWillOpen:self.menu];
+	[window.contentView addSubview:host];
+	[host removeFromSuperview];
+	[window.contentView addSubview:host];
+	XCTAssertEqual(window.searchRequests, 1u);
+	XCTAssertEqual(((TrackingMenu *)self.menu).cancellations, 0u);
+
+	[self.controller menuDidClose:self.menu];
+	window.rejectSearch = NO;
+	[self.controller menuWillOpen:self.menu];
+	XCTAssertEqual(window.searchRequests, 2u);
+}
+
+- (void)testSearchAlreadyEditingKeepsItsSelection
+{
+	SearchTestWindow *window = [self prepareSearchMenu];
+	[window.contentView addSubview:[self.menu itemAtIndex:0].view];
+	NSSearchField *field = [self.controller valueForKey:@"searchBox"];
+	field.stringValue = @"sample";
+	[window makeFirstResponder:field];
+	XCTAssertNotNil(field.currentEditor);
+	field.currentEditor.selectedRange = NSMakeRange(2, 1);
+	[self.controller menuWillOpen:self.menu];
+	XCTAssertEqual(window.searchRequests, 1u);
+	XCTAssertTrue(NSEqualRanges(field.currentEditor.selectedRange, NSMakeRange(2, 1)));
+}
+
+- (void)testFilteringKeepsSearchFocusedWhileResultsChange
+{
+	SearchTestWindow *window = [self prepareSearchMenu];
+	NSSearchField *field = [self.controller valueForKey:@"searchBox"];
+	[self add:@"Zebra" to:self.op];
+	[self add:@"Cat" to:self.op];
+	[self add:@"Zinc" to:self.op];
+	[self render:nil];
+	[self.controller menuWillOpen:self.menu];
+	NSMenuItem *searchItem = field.enclosingMenuItem;
+	[window.contentView addSubview:searchItem.view];
+	NSText *editor = field.currentEditor;
+	XCTAssertNotNil(editor);
+	field.stringValue = @"z";
+	[self render:field.stringValue];
+	XCTAssertEqualObjects([self.menu itemAtIndex:0].title, @"Zinc");
+	XCTAssertEqualObjects([self.menu itemAtIndex:2].title, @"Zebra");
+	XCTAssertEqual([self.menu itemAtIndex:4], searchItem);
+	XCTAssertEqual(window.firstResponder, editor);
+	XCTAssertEqual(window.searchRequests, 1u);
+}
+
+- (void)testOptionClickTogglesCaptureWithoutFocusingSearch
+{
+	SearchTestWindow *window = [self prepareSearchMenu];
+	[self.controller openMenu:self.menu modifierFlags:NSEventModifierFlagOption];
+	XCTAssertTrue(self.op.storeDisabled);
+	[window.contentView addSubview:[self.menu itemAtIndex:0].view];
+	[self.controller openMenu:self.menu modifierFlags:NSEventModifierFlagOption];
+	XCTAssertFalse(self.op.storeDisabled);
+	XCTAssertEqual(((TrackingMenu *)self.menu).cancellations, 2u);
+	XCTAssertEqual(window.searchRequests, 0u);
 }
 
 - (void)testDeleteFavoriteThenEscapeKeepsHistoryMenuAndPasteAligned
