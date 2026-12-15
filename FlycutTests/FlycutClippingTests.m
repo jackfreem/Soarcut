@@ -129,6 +129,16 @@ static NSString * const kTextType = @"public.utf8-plain-text";
                           @"a ZWJ sequence is one character");
 }
 
+- (void)testTruncationUsesTrimmedOffsetAndOriginalGraphemeBoundaries
+{
+    NSString *tail = [@"" stringByPaddingToLength:1024 * 1024 withString:@"x" startingAtIndex:0];
+    NSString *text = [@"  a👨‍👩‍👧" stringByAppendingString:tail];
+    XCTAssertEqualObjects([self clippingWithContents:text displayLength:4].displayString, @"a…");
+    XCTAssertEqualObjects([self clippingWithContents:@"  ae\u0301z" displayLength:2].displayString, @"a…");
+    XCTAssertEqualObjects([self clippingWithContents:@" \u0301\u0301x" displayLength:1].displayString, @"…");
+    XCTAssertEqualObjects([self clippingWithContents:@"  😀\nmore" displayLength:2].displayString, @"😀");
+}
+
 - (void)testSetContentsRecomputesDisplayString
 {
     FlycutClipping *clip = [self clippingWithContents:@"old" displayLength:5];

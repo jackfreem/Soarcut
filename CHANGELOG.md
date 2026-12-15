@@ -3,11 +3,16 @@
 ## Unreleased
 
 - Requires macOS 13 Ventura or later.
-- Long clippings that start with or contain emoji or flags no longer show a broken
-  character where the menu cuts them off.
 - Fixed several memory leaks (the bezel window, cancelled save-location
   panels, preference views and copies of the clipping list) by moving the
   app to automatic reference counting.
+- After 20 clippings chosen from the bezel or menu, Soarcut asks once for a GitHub
+  star in a small panel under the menu bar icon. It never takes focus, hides itself
+  after 15 seconds, and never comes back once closed. "Star Soarcut on GitHub…" is
+  also in the menu. Admins can turn the prompt off by setting `starPromptDismissed`
+  to true.
+- Long clippings that start with or contain emoji or flags no longer show a broken
+  character where the menu cuts them off.
 
 ## 0.1.0 (2026-11-02)
 
