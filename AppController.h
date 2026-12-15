@@ -41,6 +41,10 @@
 	BOOL						didWarnPasteNeedsAccessibility;
 	NSString					*currentKeycodeCharacter;
     NSDateFormatter*            dateFormat;
+    // Source-app icons for the bezel, keyed by the clipping's appBundleURL.
+    // iconForFile: goes to LaunchServices on every call, which is too slow to
+    // repeat on each bezel navigation step.
+    NSCache                     *appIconCache;
 
     NSArray *settingsSyncList;
 
