@@ -18,6 +18,7 @@
 #import "SRRecorderCell.h"
 #import "NSWindow+TrueCenter.h"
 #import "NSWindow+ULIZoomEffect.h"
+#import "StarPrompt.h"
 #import <ApplicationServices/ApplicationServices.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <ServiceManagement/ServiceManagement.h>
@@ -172,6 +173,9 @@ static void pollPasteboardTimerFired(void *context)
 
 	typingQueue = dispatch_queue_create("com.Flycut.keystrokeTypingQueue", DISPATCH_QUEUE_SERIAL);
 
+	appIconCache = [[NSCache alloc] init];
+	[appIconCache setCountLimit:64];
+
 	return [super init];
 }
 
@@ -285,6 +289,7 @@ static void pollPasteboardTimerFired(void *context)
     [self switchMenuIconTo: [[NSUserDefaults standardUserDefaults] integerForKey:@"menuIcon"]];
 	[statusItem setMenu:jcMenu];
     [jcMenu setDelegate:self];
+    [self addStarOnGitHubMenuItem];
     jcMenuBaseItemsCount = [[[[jcMenu itemArray] reverseObjectEnumerator] allObjects] count];
     [statusItem setEnabled:YES];
 
@@ -359,16 +364,11 @@ static void pollPasteboardTimerFired(void *context)
     else
     {
         // We need to do a little trick to get the search box functional.  Figure out what is currently active.
-        NSString *currRunningApp = @"";
-        NSRunningApplication *currApp = nil;
-        for (currApp in [[NSWorkspace sharedWorkspace] runningApplications])
-            if ([currApp isActive])
-            {
-                currRunningApp = [currApp localizedName];
-                break;
-            }
+        // frontmostApplication is O(1), unlike scanning every running application.  It can be nil if nothing is frontmost.
+        NSRunningApplication *currApp = [[NSWorkspace sharedWorkspace] frontmostApplication];
 
-        if ( [currRunningApp rangeOfString:@"Soarcut"].location == NSNotFound )
+        // Compare by process rather than localized name so this holds for both Soarcut and Soarcut Dev, and so a nil currApp reads as "not us".
+        if ( nil == currApp || [currApp processIdentifier] != getpid() )
         {
             // We haven't activated Soarcut yet.
             currentRunningApplication = currApp; // Remember what app we came from.
@@ -398,7 +398,7 @@ static void pollPasteboardTimerFired(void *context)
         // But only if the bezel hasn't opened since the menu closed.  This happens if the bezel hotkey is pressed while the menu is open.  The bezel won't display until the menu closes, but will then display.
         if (!isBezelDisplayed)
             [currentRunningApplication activateWithOptions: NSApplicationActivateIgnoringOtherApps];
-        // Paste from the bezel in this scenario works fine, so release and forget this resource in both cases.
+        // Paste from the bezel in this scenario works fine, so forget this resource in both cases.
         currentRunningApplication = nil;
     }
 }
@@ -833,6 +833,41 @@ static void pollPasteboardTimerFired(void *context)
     }
 }
 
+// A permanent way to star, for people who never see the prompt or already closed it.
+- (void)addStarOnGitHubMenuItem
+{
+	NSInteger index = [jcMenu numberOfItems] - 1; // before Quit if About is missing
+	for ( NSInteger i = 0; i < [jcMenu numberOfItems]; i++ ) {
+		if ( [[jcMenu itemAtIndex:i] action] == @selector(activateAndOrderFrontStandardAboutPanel:) ) {
+			index = i + 1;
+			break;
+		}
+	}
+	NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Star Soarcut on GitHub\u2026"
+												  action:@selector(starOnGitHub:)
+										   keyEquivalent:@""];
+	[item setTarget:self];
+	[jcMenu insertItem:item atIndex:MAX(index, 0)];
+}
+
+-(IBAction)starOnGitHub:(id)sender
+{
+	[StarPrompt openRepository];
+}
+
+// Counts a clipping chosen from the bezel or menu toward the GitHub star prompt.
+// Like T3 Code counting only turns that start, a paste Soarcut sends for you only
+// counts when Accessibility lets it land. Pop Paste does not count.
+- (void)noteClippingChosenWithSoarcutPasting:(BOOL)soarcutPastes
+{
+	if ( soarcutPastes ) {
+		NSDictionary *options = @{(__bridge id) (kAXTrustedCheckOptionPrompt): @NO};
+		if ( !AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef) options) )
+			return;
+	}
+	[StarPrompt recordPasteNearStatusItem:statusItem];
+}
+
 - (void)pasteFromStack
 {
 	NSString *content = [flycutOperator getPasteFromStackPosition];
@@ -840,6 +875,7 @@ static void pollPasteboardTimerFired(void *context)
 		[self addClipToPasteboard:content];
 		[self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
 		[self performSelector:@selector(fakeCommandV) withObject:nil afterDelay:0.2];
+		[self noteClippingChosenWithSoarcutPasting:YES];
 	} else {
 		[self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
 	}
@@ -852,6 +888,7 @@ static void pollPasteboardTimerFired(void *context)
 	if ( nil != content ) {
 		[self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
 		[self performSelector:@selector(typeStringAsKeystrokes:) withObject:content afterDelay:0.2];
+		[self noteClippingChosenWithSoarcutPasting:YES];
 	} else {
 		[self performSelector:@selector(hideApp) withObject:nil afterDelay:0.2];
 	}
@@ -893,6 +930,11 @@ static void pollPasteboardTimerFired(void *context)
         [self addClipToPasteboard:content];
         [self updateMenu];
 	}
+}
+
+-(BOOL)menuSelectionPastes
+{
+	return [[NSUserDefaults standardUserDefaults] boolForKey:@"menuSelectionPastes"];
 }
 
 - (void)typeIndexAndUpdate:(int)position {
@@ -1085,10 +1127,7 @@ static void pollPasteboardTimerFired(void *context)
         pbCount = [NSNumber numberWithInteger:currentChangeCount];
         NSString *type = [jcPasteboard availableTypeFromArray:[NSArray arrayWithObject:NSStringPboardType]];
         if ( type != nil ) {
-			NSRunningApplication *currRunningApp = nil;
-			for (NSRunningApplication *currApp in [[NSWorkspace sharedWorkspace] runningApplications])
-				if ([currApp isActive])
-					currRunningApp = currApp;
+			NSRunningApplication *currRunningApp = [[NSWorkspace sharedWorkspace] frontmostApplication];
 			bool largeCopyRisk = nil != currRunningApp && [[currRunningApp localizedName] rangeOfString:@"Remote Desktop Connection"].location != NSNotFound;
 
 			// Microsoft's Remote Desktop Connection has an issue with large copy actions, which appears to be in the time it takes to transer them over the network.  The copy starts being registered with OS X prior to completion of the transfer, and if the active application changes during the transfer the copy will be lost.  Indicate this time period by toggling the menu icon at the beginning of all RDC trasfers and back at the end.  Apple's Screen Sharing does not demonstrate this problem.
@@ -1597,16 +1636,18 @@ static void pollPasteboardTimerFired(void *context)
 	int index=(int)[[sender representedObject] integerValue];
 	[self pasteIndexAndUpdate:index];
 
-	if ( [[NSUserDefaults standardUserDefaults] boolForKey:@"menuSelectionPastes"] ) {
+	if ( [self menuSelectionPastes] ) {
 		[self performSelector:@selector(hideApp) withObject:nil];
 		[self performSelector:@selector(fakeCommandV) withObject:nil afterDelay:0.2];
 	}
+	[self noteClippingChosenWithSoarcutPasting:[self menuSelectionPastes]];
 }
 
 -(IBAction)processMenuClippingTypingSelection:(id)sender
 {
 	int index=(int)[[sender representedObject] integerValue];
 	[self typeIndexAndUpdate:index];
+	[self noteClippingChosenWithSoarcutPasting:YES];
 }
 
 -(void) setPBBlockCount:(NSNumber *)newPBBlockCount
@@ -1635,7 +1676,9 @@ static void pollPasteboardTimerFired(void *context)
 -(void) fillBezel
 {
     FlycutClipping* clipping = [flycutOperator clippingAtStackPosition];
-    [bezel setText:[NSString stringWithFormat:@"%@", [clipping contents]]];
+    // Pass the contents straight through.  BezelWindow -setText: trims to 2000 characters itself,
+    // so copying a possibly huge clipping into a formatted string first is pure overhead.
+    [bezel setText:[clipping contents] ?: @""];
     [bezel setCharString:[NSString stringWithFormat:@"%d of %d", [flycutOperator stackPosition] + 1, [flycutOperator jcListCount]]];
     NSString *localizedName = [clipping appLocalizedName];
     if ( nil == localizedName )
@@ -1644,8 +1687,18 @@ static void pollPasteboardTimerFired(void *context)
     if ( [clipping timestamp] > 0)
         dateString = [dateFormat stringFromDate:[NSDate dateWithTimeIntervalSince1970: [clipping timestamp]]];
     NSImage* icon = nil;
-    if (nil != [clipping appBundleURL])
-        icon = [[NSWorkspace sharedWorkspace] iconForFile:[clipping appBundleURL]];
+    NSString* appBundleURL = [clipping appBundleURL];
+    if (nil != appBundleURL)
+    {
+        // iconForFile: is slow, so remember icons already looked up.  Only successful lookups are cached.
+        icon = [appIconCache objectForKey:appBundleURL];
+        if (nil == icon)
+        {
+            icon = [[NSWorkspace sharedWorkspace] iconForFile:appBundleURL];
+            if (nil != icon)
+                [appIconCache setObject:icon forKey:appBundleURL];
+        }
+    }
     [bezel setSource:localizedName];
     [bezel setDate:dateString];
     [bezel setSourceIcon:icon];

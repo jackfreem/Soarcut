@@ -103,11 +103,18 @@
 -(void) insertClipping:(FlycutClipping*) clipping atIndex:(int) index{
 	[self delegateBeginUpdates];
 
+	// Only look for duplicates when the user wants them removed.  Remove every equal clipping, as -removeObject: did,
+	// since duplicates may have accumulated while removeDuplicates was off.  The first scan stops at the first match
+	// and the second only covers the remainder of the list.
 	int moveFromIndex = -1;
-	if ([jcList containsObject:clipping] && [self removeDuplicates]) {
-		moveFromIndex = (int)[jcList indexOfObject:clipping];
-        [jcList removeObject:clipping];
-    }
+	if ( [self removeDuplicates] ) {
+		NSUInteger duplicateIndex = [jcList indexOfObject:clipping];
+		if ( NSNotFound != duplicateIndex ) {
+			moveFromIndex = (int)duplicateIndex;
+			[jcList removeObjectAtIndex:duplicateIndex];
+			[jcList removeObject:clipping inRange:NSMakeRange(duplicateIndex, [jcList count] - duplicateIndex)];
+		}
+	}
 
     // Push it onto our recent clippings stack
 	if ( index < [jcList count] ) {
@@ -356,19 +363,15 @@
 
     // If we have a search, do that.  Pretty much a mix of the other two paths below, but separated out to avoid extra processing.
     if (nil != search && search.length > 0) {
-        subArray = [jcList copy];
-        enumerator = [subArray objectEnumerator];
-        int index = 0;
-        while ( aClipping = [enumerator nextObject] ) { // Forward enumerator so we find the most recent N matches
-            if ([[self clippingContentsAtPosition:index] rangeOfString:search options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                [returnArray insertObject:[aClipping displayString] atIndex:0];
+        for ( aClipping in jcList ) { // Forward enumeration (newest first) so we find the most recent N matches
+            if ([[aClipping contents] rangeOfString:search options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                [returnArray addObject:[aClipping displayString]]; // Results stay in the store's newest-first order.
                 howMany--;
                 if (0 == howMany)
                     break;
             }
-            index++;
         }
-        return [[returnArray reverseObjectEnumerator] allObjects]; // Reverse the results since the caller expects the most recent to be last.
+        return returnArray;
     }
 
     theRange.location = 0;
@@ -387,18 +390,14 @@
 
 -(NSArray *) previousIndexes:(int)howMany containing:(NSString*)search // This method is in newest-first order.
 {
-    NSArray *subArray;
     NSMutableArray *returnArray = [[NSMutableArray alloc] init];
-    NSEnumerator *enumerator;
     FlycutClipping *aClipping;
 
     // If we have a search, do that.
     if (nil != search && search.length > 0) {
-        subArray = [jcList copy];
-        enumerator = [subArray objectEnumerator];
         int index = 0;
-        while ( aClipping = [enumerator nextObject] ) { // Forward enumerator so we find the most recent N matches
-            if ([[self clippingContentsAtPosition:index] rangeOfString:search options:NSCaseInsensitiveSearch].location != NSNotFound) {
+        for ( aClipping in jcList ) { // Forward enumeration (newest first) so we find the most recent N matches
+            if ([[aClipping contents] rangeOfString:search options:NSCaseInsensitiveSearch].location != NSNotFound) {
                 [returnArray addObject:[NSNumber numberWithInt:index]];
                 howMany--;
                 if (0 == howMany)
@@ -415,13 +414,40 @@
     return returnArray;
 }
 
+// Explicit batches nest.  While one is open the individual operations' own begin/end pairs are held back and only the
+// outermost batch's pair reaches the delegate, so N modifications result in one delegate update rather than N.
+// The depth counts only explicit batches, so an exception inside an ordinary operation cannot leave it stuck.
+-(void) beginBatchUpdates
+{
+	if ( batchUpdateDepth++ == 0 )
+		[self forwardBeginUpdates];
+}
+
+-(void) endBatchUpdates
+{
+	if ( batchUpdateDepth > 0 && --batchUpdateDepth == 0 )
+		[self forwardEndUpdates];
+}
+
 -(void) delegateBeginUpdates
+{
+	if ( batchUpdateDepth == 0 )
+		[self forwardBeginUpdates];
+}
+
+-(void) delegateEndUpdates
+{
+	if ( batchUpdateDepth == 0 )
+		[self forwardEndUpdates];
+}
+
+-(void) forwardBeginUpdates
 {
 	if ( self.delegate && [self.delegate respondsToSelector:@selector(beginUpdates)] )
 		[self.delegate beginUpdates];
 }
 
--(void) delegateEndUpdates
+-(void) forwardEndUpdates
 {
 	if ( self.delegate && [self.delegate respondsToSelector:@selector(endUpdates)] )
 		[self.delegate endUpdates];
