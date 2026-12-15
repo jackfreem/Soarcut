@@ -162,8 +162,11 @@ static inline BOOL FlycutIsLineBreak(unichar c)
             lineEnd++;
 
         if ( lineEnd - start > displayLength ) {
-            // Too long for display: cut at displayLength (UTF-16 units) and mark it.
-            NSString *truncated = [clipContents substringWithRange:NSMakeRange(start, displayLength)];
+            // Inspect the boundary in the original string so even a long ZWJ sequence
+            // is intact. A combining mark may belong to a trimmed leading space.
+            NSUInteger boundary = start + displayLength;
+            NSUInteger cut = [clipContents rangeOfComposedCharacterSequenceAtIndex:boundary].location;
+            NSString *truncated = [clipContents substringWithRange:NSMakeRange(start, MAX(start, cut) - start)];
             newDisplayString = [truncated stringByAppendingString:@"…"];
         } else {
             newDisplayString = [clipContents substringWithRange:NSMakeRange(start, lineEnd - start)];

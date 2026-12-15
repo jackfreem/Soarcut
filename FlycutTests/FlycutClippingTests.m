@@ -114,12 +114,29 @@ static NSString * const kTextType = @"public.utf8-plain-text";
 
 - (void)testTruncationDoesNotSplitEmoji
 {
-    // Truncation uses -substringToIndex: on UTF-16 code units, so a display length that falls
-    // inside a surrogate pair leaves a lone surrogate (an invalid string) before the ellipsis.
+    // The display length counts UTF-16 units; truncation backs off to the start of any
+    // character that straddles the limit instead of leaving half of it behind.
     FlycutClipping *clip = [self clippingWithContents:@"😀😀😀" displayLength:1];
-    XCTExpectFailure(@"FlycutClipping -resetDisplayString truncates by UTF-16 unit and can split a surrogate pair");
     XCTAssertNotNil([clip.displayString dataUsingEncoding:NSUTF8StringEncoding],
                     @"display string should remain valid Unicode after truncation");
+    XCTAssertEqualObjects(clip.displayString, @"…");
+
+    XCTAssertEqualObjects([self clippingWithContents:@"😀😀😀" displayLength:2].displayString, @"😀…");
+    XCTAssertEqualObjects([self clippingWithContents:@"ab😀cd" displayLength:3].displayString, @"ab…");
+    XCTAssertEqualObjects([self clippingWithContents:@"🇯🇵🇺🇸" displayLength:2].displayString, @"…", @"a flag is one character");
+    XCTAssertEqualObjects([self clippingWithContents:@"🇯🇵🇺🇸" displayLength:4].displayString, @"🇯🇵…");
+    XCTAssertEqualObjects([self clippingWithContents:@"👨‍👩‍👧 family" displayLength:5].displayString, @"…",
+                          @"a ZWJ sequence is one character");
+}
+
+- (void)testTruncationUsesTrimmedOffsetAndOriginalGraphemeBoundaries
+{
+    NSString *tail = [@"" stringByPaddingToLength:1024 * 1024 withString:@"x" startingAtIndex:0];
+    NSString *text = [@"  a👨‍👩‍👧" stringByAppendingString:tail];
+    XCTAssertEqualObjects([self clippingWithContents:text displayLength:4].displayString, @"a…");
+    XCTAssertEqualObjects([self clippingWithContents:@"  ae\u0301z" displayLength:2].displayString, @"a…");
+    XCTAssertEqualObjects([self clippingWithContents:@" \u0301\u0301x" displayLength:1].displayString, @"…");
+    XCTAssertEqualObjects([self clippingWithContents:@"  😀\nmore" displayLength:2].displayString, @"😀");
 }
 
 - (void)testSetContentsRecomputesDisplayString

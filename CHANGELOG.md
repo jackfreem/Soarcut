@@ -14,6 +14,8 @@
   after 15 seconds, and never comes back once closed. "Star Soarcut on GitHub…" is
   also in the menu. Admins can turn the prompt off by setting `starPromptDismissed`
   to true.
+- Long clippings that start with or contain emoji or flags no longer show a broken
+  character where the menu cuts them off.
 
 ## 0.1.0 (2026-11-02)
 
