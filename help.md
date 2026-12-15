@@ -44,9 +44,9 @@ Here's a complete list of keys you can use in the Bezel.
 
 **1** through **9** and **0**: Move to the clipboard history position indicated by the number, or position 10 for zero.
 
-**s** or **S**: Save the clipboard history item currently displayed to a file, closing the Bezel.  Delete the item from the clipboard history if capital S was pressed.  Clipping is saved to a file on the Desktop, akin to how Screen Shots are saved by OS X.  e.g.  "Desktop/Clipping 2015-07-15 at 08.35.10.txt"
+**s** or **S**: Save the clipboard history item currently displayed to a file, closing the Bezel.  Shift-S removes the displayed item from its list only after the file is saved. If saving fails, Soarcut beeps and keeps the item.  The file goes to your selected folder, or the Desktop by default.  e.g.  "Desktop/Clipping 2015-07-15 at 08.35.10.txt"
 
-**f**: Switch between the main clipboard history store and the favorites store.  The favorites store appears in the Bezel and works in the same way as the main clipboard history store, aside from having a yellow tint to the Bezel.
+**f**: Switch between the main clipboard history store and the favorites store.  Escape returns to History. New copies and the status menu always use History. The favorites store appears in the Bezel and works in the same way as the main clipboard history store, aside from having a yellow tint to the Bezel.
 
 **F**: Save the clipboard history item currently displayed to the favorites store, deleting it from the main clipboard history store and closing the Bezel.
 

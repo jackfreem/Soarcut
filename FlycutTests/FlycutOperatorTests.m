@@ -12,8 +12,7 @@
 //  unless a test supplies a fake one, so no NSAlert or NSSavePanel can be shown.
 //
 
-#import <XCTest/XCTest.h>
-#import "FlycutOperator.h"
+#import "FlycutTestCase.h"
 
 static NSString *const kTestType = @"public.utf8-plain-text";
 static NSString *const kTestAppName = @"TestApp";
@@ -68,15 +67,14 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 
 #pragma mark - Tests
 
-@interface FlycutOperatorTests : XCTestCase
+@interface FlycutTestCase ()
 @property (nonatomic, strong) NSMutableDictionary *savedDefaults;
 @property (nonatomic) BOOL domainExisted;
 @property (nonatomic, strong) FOTSaveTarget *saveTarget;
 @property (nonatomic, strong) FOTClippingAddedTarget *addedTarget;
-@property (nonatomic, copy) NSString *tempDirectory;
 @end
 
-@implementation FlycutOperatorTests
+@implementation FlycutTestCase
 
 + (NSArray<NSString *> *)defaultsKeys
 {
@@ -86,7 +84,7 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 			 @"removeDuplicates", @"pasteMovesToTop", @"syncSettingsViaICloud",
 			 @"syncClippingsViaICloud", @"wraparoundBezel", @"stifleRememberResizeWarning",
 			 @"saveForgottenClippings", @"saveForgottenFavorites", @"saveToLocation",
-			 @"autoSaveToLocation", @"displayNum", @"displayLen"];
+			 @"autoSaveToLocation", @"menuSelectionPastes", @"displayNum", @"displayLen"];
 }
 
 - (void)setUp
@@ -214,6 +212,13 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 	FlycutOperator *op = [self makeOperator];
 	return [op shouldSkip:contents ofType:@"public.utf8-plain-text" fromAvailableTypes:types];
 }
+
+@end
+
+@interface FlycutOperatorTests : FlycutTestCase
+@end
+
+@implementation FlycutOperatorTests
 
 #pragma mark - addClipping
 
@@ -859,6 +864,112 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 	XCTAssertEqual([op jcListCount], 1);
 }
 
+- (void)testHistoryLimitChangeWhileFavoritesSelectedResizesHistory
+{
+	// Lower the History limit while browsing Favorites.
+	FlycutOperator *op = [self operatorWithClippings:@[@"h1", @"h2", @"h3", @"h4"]];
+	[op saveFromStackToFavorites]; // h4
+	[op saveFromStackToFavorites]; // h3
+	[op switchToFavoritesStore];
+
+	XCTAssertEqual([op setRememberNum:1 forPrimaryStore:YES], 1);
+
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"h3", @"h4"]), @"favorites untouched");
+	XCTAssertTrue([op restoreStashedStore]);
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"h2"]), @"history trimmed to the new limit");
+}
+
+- (void)testFavoritesLimitChangeWhileHistorySelectedResizesFavorites
+{
+	FlycutOperator *op = [self operatorWithClippings:@[@"h1", @"h2", @"h3", @"h4"]];
+	[op saveFromStackToFavorites]; // h4
+	[op saveFromStackToFavorites]; // h3
+
+	XCTAssertEqual([op setRememberNum:1 forPrimaryStore:NO], 1);
+	XCTAssertEqual([op rememberNumForPrimaryStore:NO], 1);
+
+	XCTAssertFalse([op favoritesStoreIsSelected]);
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"h2", @"h1"]), @"history untouched");
+	[op switchToFavoritesStore];
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"h3"]));
+}
+
+- (void)testFavoritesLimitChangeWhileFavoritesSelectedKeepsHistoryReachable
+{
+	FlycutOperator *op = [self operatorWithClippings:@[@"h1", @"h2", @"h3"]];
+	[op saveFromStackToFavorites]; // h3
+	[op switchToFavoritesStore];
+
+	XCTAssertEqual([op setRememberNum:50 forPrimaryStore:NO], 50);
+	[op switchToFavoritesStore]; // a redundant switch must not lose the stashed history
+
+	XCTAssertTrue([op restoreStashedStore]);
+	XCTAssertFalse([op favoritesStoreIsSelected]);
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"h2", @"h1"]));
+	[self add:@"new copy" to:op];
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"new copy", @"h2", @"h1"]), @"new copies go to history");
+}
+
+- (void)testResizeWarningIsTrackedPerList
+{
+	FOTAlertDelegate *alerts = [[FOTAlertDelegate alloc] init];
+	alerts.answer = @"Resize";
+	FlycutOperator *op = [self operatorWithClippings:@[@"h1", @"h2", @"h3", @"h4", @"h5"]];
+	[op saveFromStackToFavorites];
+	[op saveFromStackToFavorites];
+	[op saveFromStackToFavorites];
+	op.delegate = alerts;
+	[op willShowPreferences];
+
+	[op setRememberNum:1 forPrimaryStore:YES];
+	[op setRememberNum:1 forPrimaryStore:NO];
+
+	XCTAssertEqual(alerts.alertCount, 2u, @"confirming one list's resize must not silence the other's warning");
+}
+
+- (void)testResizeClampsTheActivePositionOnlyWhenNeeded
+{
+	FlycutOperator *op = [self operatorWithClippings:@[@"a", @"b", @"c"]];
+	[op setStackPositionToLastItem];
+	for (NSNumber *limit in @[@4, @3, @2]) {
+		[op setRememberNum:limit.intValue forPrimaryStore:YES];
+		XCTAssertEqual(op.stackPosition, MIN(2, limit.intValue - 1));
+	}
+	XCTAssertEqualObjects([self contentsOf:op], (@[@"c", @"b"]));
+}
+
+- (void)testShrinkingFavoritesClampsSavedFavoritesPosition
+{
+	FlycutOperator *op = [self operatorWithClippings:@[@"h1", @"h2", @"h3", @"h4"]];
+	[op saveFromStackToFavorites];
+	[op saveFromStackToFavorites];
+	[op saveFromStackToFavorites];
+	[op switchToFavoritesStore];
+	[op setStackPositionToLastItem]; // favorites position 2
+	[op restoreStashedStore];
+
+	[op setRememberNum:1 forPrimaryStore:NO];
+
+	[op switchToFavoritesStore];
+	XCTAssertEqual([op stackPosition], 0);
+	XCTAssertTrue([op stackPositionIsInBounds]);
+}
+
+- (void)testSaveWhileFavoritesSelectedKeepsHistory
+{
+	// e.g. bezel "f", then Delete a favorite with "save after every change" on.
+	[[NSUserDefaults standardUserDefaults] setInteger:1 forKey:@"savePreference"];
+	FlycutOperator *op = [self operatorWithClippings:@[@"h1", @"h2", @"h3"]];
+	[op saveFromStackToFavorites]; // h3
+	[op switchToFavoritesStore];
+
+	[op saveEngine];
+
+	NSDictionary *store = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"store"];
+	XCTAssertEqualObjects([store[@"jcList"] valueForKey:@"Contents"], (@[@"h2", @"h1"]));
+	XCTAssertEqualObjects([store[@"favoritesList"] valueForKey:@"Contents"], (@[@"h3"]));
+}
+
 - (void)testSetRememberNumWithoutDelegateResizes
 {
 	FlycutOperator *op = [self operatorWithClippings:@[@"a", @"b", @"c"]];
@@ -1014,6 +1125,20 @@ static NSString *const kTestAppBundleURL = @"/Applications/TestApp.app";
 	XCTAssertTrue([[files.firstObject lastPathComponent] hasPrefix:@"Clipping "]);
 	NSString *written = [NSString stringWithContentsOfFile:files.firstObject encoding:NSNonLossyASCIIStringEncoding error:nil];
 	XCTAssertEqualObjects(written, @"saved text");
+}
+
+- (void)testRapidResizeSavesEachDroppedClippingAndPersistsTheTrim
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults setBool:YES forKey:@"saveForgottenClippings"];
+	[defaults setInteger:2 forKey:@"savePreference"];
+	FlycutOperator *op = [self operatorWithClippings:@[@"a", @"b", @"c", @"d"]];
+	[op setRememberNum:1 forPrimaryStore:YES];
+	NSMutableSet *saved = [NSMutableSet set];
+	for (NSString *path in self.filesUnderTempDirectory)
+		[saved addObject:[NSString stringWithContentsOfFile:path encoding:NSNonLossyASCIIStringEncoding error:nil]];
+	XCTAssertEqualObjects(saved, ([NSSet setWithArray:@[@"a", @"b", @"c"]]));
+	XCTAssertEqualObjects([self contentsOf:[self makeOperator]], (@[@"d"]));
 }
 
 - (void)testSaveForgottenClippingsAutosavesClippingDroppedByRememberLimit

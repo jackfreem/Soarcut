@@ -13,9 +13,10 @@
 // manipulation of the stores.
 
 #import <Foundation/Foundation.h>
+#import <TargetConditionals.h>
 #import "FlycutOperator.h"
 
-#ifdef FLYCUT_MAC
+#if TARGET_OS_OSX
 #import "AppController.h"
 #endif
 
@@ -135,23 +136,47 @@
 
 -(void) willShowPreferences
 {
-	issuedRememberResizeWarning = NO;
+	issuedPrimaryResizeWarning = NO;
+	issuedFavoritesResizeWarning = NO;
 }
 
+// The history list, whether or not favorites are currently selected.
+-(FlycutStore *)primaryStore
+{
+	return [self favoritesStoreIsSelected] ? stashedStore : clippingStore;
+}
+
+-(FlycutStore *)storeForPrimary:(BOOL)isPrimaryStore
+{
+	return isPrimaryStore ? [self primaryStore] : favoritesStore;
+}
+
+-(int)rememberNumForPrimaryStore:(BOOL)isPrimaryStore
+{
+	return [[self storeForPrimary:isPrimaryStore] rememberNum];
+}
+
+static int FlycutClampPosition(int position, int count)
+{
+	return MAX(0, MIN(position, count - 1));
+}
+
+// Resizes the history (isPrimaryStore) or favorites list, regardless of which one is selected.
 -(int) setRememberNum:(int)newRemember forPrimaryStore:(BOOL) isPrimaryStore
 {
-	int oldRemeber = [self rememberNum];
+	FlycutStore *store = [self storeForPrimary:isPrimaryStore];
+	int oldRemember = [store rememberNum];
 
 	// Ensure that we don't remember zero or fewer clippings.
 	if ( newRemember <= 0 )
 	{
-		newRemember = oldRemeber;
+		newRemember = oldRemember;
 		if ( newRemember <= 0 )
 			newRemember = 40;
 	}
 
-	if ( newRemember < [self jcListCount] &&
-		! issuedRememberResizeWarning &&
+	if ( newRemember < [store jcListCount] &&
+		! (isPrimaryStore ? issuedPrimaryResizeWarning : issuedFavoritesResizeWarning) &&
 		! [[NSUserDefaults standardUserDefaults] boolForKey:@"stifleRememberResizeWarning"]
 		) {
 
@@ -160,7 +185,7 @@
 												 buttonsTexts:@[@"Resize", @"Cancel", @"Don't Warn Me Again"]];
 		if ( [choice isEqualToString:@"Cancel"] ) {
 			// Cancel - Change to prior setting.
-			newRemember = oldRemeber;
+			newRemember = oldRemember;
 			if ( isPrimaryStore ) {
 				[[NSUserDefaults standardUserDefaults] setValue:[NSNumber numberWithInt:newRemember]
 														 forKey:@"rememberNum"];
@@ -174,12 +199,20 @@
 													 forKey:@"stifleRememberResizeWarning"];
 		} else {
 			// Resize
-			issuedRememberResizeWarning = YES;
+			if ( isPrimaryStore )
+				issuedPrimaryResizeWarning = YES;
+			else
+				issuedFavoritesResizeWarning = YES;
 		}
 	}
 
-	// Set the value.
-	[clippingStore setRememberNum:newRemember];
+	BOOL trimsList = newRemember < [store jcListCount];
+	[store setRememberNum:newRemember];
+	if (trimsList)
+		[self actionAfterListModification];
+
+	// The other list's saved position is clamped when switching to it.
+	stackPosition = FlycutClampPosition(stackPosition, [clippingStore jcListCount]);
 
 	return newRemember;
 }
@@ -199,10 +232,14 @@
 
 -(void)switchToFavoritesStore
 {
+    // Switching again would stash the favorites over the only reference to the history list.
+    if ( [self favoritesStoreIsSelected] )
+        return;
     stashedStore = clippingStore;
     clippingStore = favoritesStore;
     stashedStackPosition = stackPosition;
-    stackPosition = favoritesStackPosition;
+    // The favorites may have shrunk since this position was saved.
+    stackPosition = FlycutClampPosition(favoritesStackPosition, [clippingStore jcListCount]);
 }
 
 - (bool)restoreStashedStore
@@ -212,7 +249,8 @@
         clippingStore = stashedStore;
         stashedStore = NULL;
         favoritesStackPosition = stackPosition;
-        stackPosition = stashedStackPosition;
+        // The history may have shrunk since this position was saved.
+        stackPosition = FlycutClampPosition(stashedStackPosition, [clippingStore jcListCount]);
         return YES;
     }
     return NO;
@@ -242,7 +280,7 @@
     // This works fine when sandboxed. It just saves to ~/Library/Containers/.....
     return NO;
 # else
-    if ( [store jcListCount] > index ) {
+    if ( index >= 0 && [store jcListCount] > index ) {
         // Get text from clipping store.
         NSString *pbFullText = [self clippingStringWithCount:index inStore:store];
         pbFullText = [pbFullText stringByReplacingOccurrencesOfString:@"\r" withString:@"\r\n"];
@@ -275,7 +313,7 @@
         NSString *baseDirectoryString = nil;
         NSString *fileNameWithPath = nil;
 
-#ifdef FLYCUT_MAC
+#if TARGET_OS_OSX
         if ([AppController isAppSandboxed] && ![prefix isEqualToString:@"Autosave "]) {
             // Since the app is sandboxed and this is not an auto-save, the user might want to say where to save it rather than just put it in ~/Library/Containers/..., so show a save dialog.
 
@@ -284,10 +322,9 @@
             [panel setNameFieldStringValue:fileName];
             [panel setLevel:NSModalPanelWindowLevel];
             [panel setAllowedFileTypes:@[@"txt"]];
-            if ([panel runModal] == NSFileHandlingPanelOKButton)
-            {
-                fileNameWithPath = [panel URL].path;
-            }
+            if ([panel runModal] != NSModalResponseOK || !panel.URL)
+                return NO;
+            fileNameWithPath = panel.URL.path;
         } else {
             if ([prefix isEqualToString:@"Autosave "]) {
                 NSURL* autoSaveToLocation = [[NSUserDefaults standardUserDefaults] URLForKey:@"autoSaveToLocation"];
@@ -326,17 +363,25 @@
                 baseDirectoryString = directoryPath;
             }
 
-            // Make a file name to write the data to using the base directory:
-            fileNameWithPath = [NSString stringWithFormat:@"%@/%@",
-                                baseDirectoryString, fileName];
+            // Multiple saves (including a whole resize) can share the same second.
+            // Reserve the name when writing so a previous clipping is never replaced.
+            fileNameWithPath = [baseDirectoryString stringByAppendingPathComponent:fileName];
+            NSData *data = [pbFullText dataUsingEncoding:NSNonLossyASCIIStringEncoding];
+            NSError *error = nil;
+            if ([data writeToFile:fileNameWithPath options:NSDataWritingWithoutOverwriting error:&error])
+                return YES;
+            if (![error.domain isEqualToString:NSCocoaErrorDomain] || error.code != NSFileWriteFileExistsError)
+                return NO;
+            NSString *uniqueName = [NSString stringWithFormat:@"%@ %@.txt", fileName.stringByDeletingPathExtension, NSUUID.UUID.UUIDString];
+            return [data writeToFile:[baseDirectoryString stringByAppendingPathComponent:uniqueName]
+                             options:NSDataWritingWithoutOverwriting error:nil];
         }
 
-        // Save content to the file
-        [pbFullText writeToFile:fileNameWithPath
-                  atomically:NO
-                    encoding:NSNonLossyASCIIStringEncoding
-                       error:nil];
-        return YES;
+        // The save panel already confirmed any replacement.
+        return [pbFullText writeToFile:fileNameWithPath
+                            atomically:YES
+                              encoding:NSNonLossyASCIIStringEncoding
+                                 error:nil];
     }
     return NO;
 #endif
@@ -353,16 +398,51 @@
     return NO;
 }
 
-- (NSString*)getPasteFromIndex:(int) position {
-	NSString *clipping = [self getClipFromCount:position];
+- (NSArray<FlycutClipping *> *)historyClippings:(int)limit containing:(NSString *)search
+{
+	FlycutStore *history = [self primaryStore];
+	limit = MIN(limit, [history jcListCount]);
+	if (limit <= 0)
+		return @[];
 
-	if ( [[NSUserDefaults standardUserDefaults] boolForKey:@"pasteMovesToTop"] ) {
-		[clippingStore clippingMoveToTop:position];
-		stackPosition = 0;
+	NSMutableArray *rows = [NSMutableArray arrayWithCapacity:limit];
+	for (NSNumber *index in [history previousIndexes:limit containing:search])
+		[rows addObject:[history clippingAtPosition:index.intValue]];
+	return rows;
+}
 
+- (NSString *)pasteFromStore:(FlycutStore *)store atIndex:(int)position
+{
+	if (position < 0 || position >= [store jcListCount])
+		return nil;
+
+	NSString *content = [store clippingContentsAtPosition:position];
+	if ([[NSUserDefaults standardUserDefaults] boolForKey:@"pasteMovesToTop"]) {
+		[store clippingMoveToTop:position];
+		if (store == clippingStore)
+			stackPosition = 0;
+		else
+			stashedStackPosition = 0;
 		[self actionAfterListModification];
 	}
-	return clipping;
+	return content;
+}
+
+- (NSString *)getPasteFromHistoryClipping:(FlycutClipping *)clipping
+{
+	// A search result can move or disappear while the menu is open. Equal text
+	// in a different clipping (with a different source or date) is a different row.
+	FlycutStore *history = [self primaryStore];
+	for (int i = 0; i < [history jcListCount]; i++) {
+		if ([history clippingAtPosition:i] == clipping)
+			return [self pasteFromStore:history atIndex:i];
+	}
+	return nil;
+}
+
+- (NSString *)getPasteFromIndex:(int)position
+{
+	return [self pasteFromStore:clippingStore atIndex:position];
 }
 
 // Returns the clipping at the current stack position, then steps the position
@@ -405,10 +485,18 @@
 	// Check to see if we are skipping passwords based on length and characters.
 	if ( [[NSUserDefaults standardUserDefaults] boolForKey:@"skipPasswordFields"] )
 	{
-		// Check to see if they want a little help figuring out what types to enter.
-		if ( [[NSUserDefaults standardUserDefaults] boolForKey:@"revealPasteboardTypes"] )
-			[clippingStore addClipping:type ofType:type fromAppLocalizedName:@"Soarcut" fromAppBundleURL:nil atTimestamp:0];
-		[self actionAfterListModification];
+		// Pasteboard filtering can run off the main thread. Only the diagnostic
+		// type capture needs to mutate and save History.
+		if (type && [[NSUserDefaults standardUserDefaults] boolForKey:@"revealPasteboardTypes"]) {
+			dispatch_block_t recordType = ^{
+				[[self primaryStore] addClipping:type ofType:type fromAppLocalizedName:@"Soarcut" fromAppBundleURL:nil atTimestamp:0];
+				[self actionAfterListModification];
+			};
+			if ([NSThread isMainThread])
+				recordType();
+			else
+				dispatch_async(dispatch_get_main_queue(), recordType);
+		}
 
 		__block bool skipClipping = NO;
 
@@ -501,16 +589,18 @@
 
 -(bool)addClipping:(NSString*)contents ofType:(NSString*)type fromApp:(NSString *)appName withAppBundleURL:(NSString *)bundleURL target:(id)selectorTarget clippingAddedSelector:(SEL)clippingAddedSelector
 {
-	if ( [clippingStore jcListCount] == 0 || ! [contents isEqualToString:[clippingStore clippingContentsAtPosition:0]]) {
-		bool success = [clippingStore addClipping:contents
+	FlycutStore *history = [self primaryStore];
+	if ( [history jcListCount] == 0 || ! [contents isEqualToString:[history clippingContentsAtPosition:0]]) {
+		bool success = [history addClipping:contents
 										   ofType:type
 							 fromAppLocalizedName:appName
 								 fromAppBundleURL:bundleURL
 									  atTimestamp:[[NSDate date] timeIntervalSince1970]];
 
-//		The below tracks our position down down down... Maybe as an option?
-//		if ( [clippingStore jcListCount] > 1 ) stackPosition++;
-		stackPosition = 0;
+		if ([self favoritesStoreIsSelected])
+			stashedStackPosition = 0;
+		else
+			stackPosition = 0;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-performSelector-leaks"
         [selectorTarget performSelector:clippingAddedSelector];
@@ -1076,7 +1166,9 @@
 
 -(void) saveEngine {
 	// saveEngine saves to NSUserDefaults.  If there have been no modifications, just skip this to avoid busy activity for any observers.
-	if ( !([clippingStore modifiedSinceLastSaveStore]
+	// Always save the history list as history, even while favorites are selected.
+	FlycutStore *historyStore = [self primaryStore];
+	if ( !([historyStore modifiedSinceLastSaveStore]
 		   || [favoritesStore modifiedSinceLastSaveStore]) )
 		return;
 
@@ -1093,7 +1185,7 @@
 	[saveTarget performSelector:saveSelector withObject:saveDict];
 #pragma clang diagnostic pop
 
-    [self saveStore:clippingStore toKey:@"jcList" onDict:saveDict];
+    [self saveStore:historyStore toKey:@"jcList" onDict:saveDict];
     [self saveStore:favoritesStore toKey:@"favoritesList" onDict:saveDict];
 
     [[NSUserDefaults standardUserDefaults] setObject:saveDict forKey:@"store"];
@@ -1110,16 +1202,6 @@
         DLog(@"Saving preferences on exit");
         [[NSUserDefaults standardUserDefaults] synchronize];
     }
-}
-
--(NSArray *) previousIndexes:(int)howMany containing:(NSString*)search // This method is in newest-first order.
-{
-	return [clippingStore previousIndexes:howMany containing:search];
-}
-
--(NSArray *) previousDisplayStrings:(int)howMany containing:(NSString*)search
-{
-	return [clippingStore previousDisplayStrings:howMany containing:search];
 }
 
 -(NSString*) delegateAlertWithMessageText:(NSString*)message informationText:(NSString*)information buttonsTexts:(NSArray*)buttons

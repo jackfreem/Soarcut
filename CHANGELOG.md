@@ -9,6 +9,15 @@
 - Fixed several memory leaks (the bezel window, cancelled save-location
   panels, preference views and copies of the clipping list) by moving the
   app to automatic reference counting.
+- Closing the bezel now returns from Favorites to History, so new copies always land
+  in History.
+- Fixed clippings being lost when Soarcut saved while Favorites were selected (your
+  favorites were saved over your history), and fixed the History and Favorites size
+  settings changing the wrong list or skipping the "clippings will be lost" warning.
+- Release builds now use the selected save folders. Saving multiple clippings
+  within one second keeps each file.
+- Menu actions follow the History clipping shown, even if another copy arrives.
+  Shift-S deletes the displayed item only after saving it successfully.
 - After 20 clippings chosen from the bezel or menu, Soarcut asks once for a GitHub
   star in a small panel under the menu bar icon. It never takes focus, hides itself
   after 15 seconds, and never comes back once closed. "Star Soarcut on GitHub…" is
