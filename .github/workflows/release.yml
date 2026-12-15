@@ -26,6 +26,9 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+    # Signing/notary secrets live in this environment, which requires
+    # maintainer approval and only runs for v* tags and main.
+    environment: release
     env:
       HAS_CERTIFICATES: ${{ secrets.CERTIFICATES_P12 != '' }}
       HAS_NOTARY: ${{ secrets.NOTARY_KEY != '' && secrets.NOTARY_KEY_ID != '' && secrets.NOTARY_ISSUER_ID != '' }}
@@ -120,6 +123,12 @@ jobs:
         ln -s /Applications build/dmg-staging/Applications
         hdiutil create -volname "Soarcut" -srcfolder build/dmg-staging \
           -ov -format UDZO "$PWD/build/Soarcut-$VERSION.dmg"
+        if [ -n "$SIGNING_IDENTITY" ]; then
+          # Sign the disk image too (before notarizing), so Gatekeeper's check on
+          # the DMG itself passes, not only the check on the app inside it.
+          codesign --force --timestamp --sign "$SIGNING_IDENTITY" "build/Soarcut-$VERSION.dmg"
+          codesign --verify --verbose=2 "build/Soarcut-$VERSION.dmg"
+        fi
         ls -lh build/Soarcut-*.dmg
 
     - name: Notarize and staple
@@ -171,6 +180,11 @@ jobs:
         else SIGN="ad-hoc signed (test build)"; fi
         {
           echo "$NOTES"
+          echo ""
+          # Credit the maintainer who pushed the tag. GitHub lists everyone
+          # @mentioned in the notes as the release's Contributors; contributors
+          # credited in the changelog section above are kept as they are.
+          echo "Released by @${GITHUB_ACTOR}."
           echo ""
           echo "## Installation"
           echo "1. Download the DMG below, open it, and drag Soarcut to Applications."

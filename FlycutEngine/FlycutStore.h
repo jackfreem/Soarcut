@@ -41,6 +41,7 @@
 	bool modifiedSinceLastSaveStore;
 	NSUInteger insertionJournalCountLastSave;
 	NSUInteger deletionJournalCountLastSave;
+	NSUInteger batchUpdateDepth;	// Depth of open beginBatchUpdates calls; while nonzero, per-operation begin/end updates are held back.
     
     // hash -- key values to clippings
     // initially we will use PasteboardCount as the key value, but this will not be guaranteed
@@ -89,6 +90,10 @@
 -(bool) addClipping:(NSString *)clipping ofType:(NSString *)type fromAppLocalizedName:(NSString *)appLocalizedName fromAppBundleURL:(NSString *)bundleURL atTimestamp:(NSInteger) timestamp;
 -(void) addClipping:(FlycutClipping*) clipping;
 -(void) insertClipping:(FlycutClipping*) clipping atIndex:(int) index;
+
+// Group several modifications into a single delegate beginUpdates/endUpdates pair.  Calls must be balanced and may nest.
+-(void) beginBatchUpdates;
+-(void) endBatchUpdates;
 
 // Delete a clipping
 -(void) clearItem:(int)index;

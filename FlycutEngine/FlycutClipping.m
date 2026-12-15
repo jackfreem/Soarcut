@@ -134,26 +134,62 @@
         clipHasName = newHasName;
 }
 
+// Line terminators as understood by -getLineStart:end:contentsEnd:forRange:
+// (LF, CR, NEL, LS, PS; CRLF is covered by its CR).
+static inline BOOL FlycutIsLineBreak(unichar c)
+{
+    return c == 0x000A || c == 0x000D || c == 0x0085 || c == 0x2028 || c == 0x2029;
+}
+
 -(void) resetDisplayString
 {
-    NSString *newDisplayString, *firstLineOfClipping, *trimmedString;
-	NSUInteger start, lineEnd, contentsEnd;
-	NSRange startRange = NSMakeRange(0,0);
-	NSRange contentsRange;
-	// We're resetting the display string, so release the old one.
-    [clipDisplayString release];
-	// We want to restrict the display string to the clipping contents through the first line break.
-    trimmedString = [clipContents stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    [trimmedString getLineStart:&start end:&lineEnd contentsEnd:&contentsEnd forRange:startRange];
-	contentsRange = NSMakeRange(0, contentsEnd);
-	firstLineOfClipping = [trimmedString substringWithRange:contentsRange];
-    if ( [firstLineOfClipping length] > clipDisplayLength ) {
-        newDisplayString = [[NSString stringWithString:[firstLineOfClipping substringToIndex:clipDisplayLength]] stringByAppendingString:@"…"];   
+    // The display string is the first line of the clipping with leading and trailing
+    // whitespace/newlines trimmed, cut to clipDisplayLength characters plus an ellipsis.
+    // Only the characters that can influence that result are examined, so the cost does not
+    // grow with the size of the clipping (clippings can be megabytes of single-line text).
+    static NSCharacterSet *whitespaceSet = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        whitespaceSet = [[NSCharacterSet whitespaceAndNewlineCharacterSet] retain];
+    });
+
+    NSString *newDisplayString = nil;
+    NSUInteger length = [clipContents length]; // 0 when clipContents is nil
+    NSUInteger start = 0;
+
+    // Skip leading whitespace/newlines.
+    while ( start < length && [whitespaceSet characterIsMember:[clipContents characterAtIndex:start]] )
+        start++;
+
+    if ( start < length ) {
+        // Find the end of the trimmed string by skipping trailing whitespace/newlines.
+        // Since clipContents[start] is not whitespace, this stops at or after start.
+        NSUInteger trimmedEnd = length;
+        while ( [whitespaceSet characterIsMember:[clipContents characterAtIndex:trimmedEnd - 1]] )
+            trimmedEnd--;
+
+        // Scan to the first line break, but look at no more than clipDisplayLength + 1
+        // characters: one extra tells us whether the line needs truncating.
+        NSUInteger displayLength = clipDisplayLength > 0 ? (NSUInteger)clipDisplayLength : 0;
+        NSUInteger scanEnd = MIN(trimmedEnd, start + displayLength + 1);
+        NSUInteger lineEnd = start;
+        while ( lineEnd < scanEnd && !FlycutIsLineBreak([clipContents characterAtIndex:lineEnd]) )
+            lineEnd++;
+
+        if ( lineEnd - start > displayLength ) {
+            // Too long for display: cut at displayLength (UTF-16 units) and mark it.
+            NSString *truncated = [clipContents substringWithRange:NSMakeRange(start, displayLength)];
+            newDisplayString = [[truncated stringByAppendingString:@"…"] retain];
+        } else {
+            newDisplayString = [[NSString alloc] initWithString:[clipContents substringWithRange:NSMakeRange(start, lineEnd - start)]];
+        }
     } else {
-        newDisplayString = [NSString stringWithString:firstLineOfClipping];
+        newDisplayString = [[NSString alloc] initWithString:@""];
     }
-    [newDisplayString retain];
-    clipDisplayString = newDisplayString;
+
+    // We're resetting the display string, so release the old one.
+    [clipDisplayString release];
+    clipDisplayString = newDisplayString; // owned (+1) via retain/alloc above
 }
 
 -(NSString *) description
@@ -214,6 +250,11 @@
 -(BOOL) hasName
 {
     return clipHasName;
+}
+
+- (NSUInteger)hash {
+    // Keep consistent with -isEqual:, which compares only the contents.
+    return [clipContents hash];
 }
 
 - (BOOL)isEqual:(id)other {
